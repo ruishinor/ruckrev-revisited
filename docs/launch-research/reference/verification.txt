@@ -1,0 +1,13 @@
+v24.22.3
+✔ public action is optional and approved destinations use HTTPS (1.529133ms)
+✔ free guide stays accessible and the public site does not submit a form (46.586065ms)
+✔ signup needs confirmation and unsubscription excludes the address (31.644305ms)
+✔ payment decline has no order and a successful attempt has one recoverable, revocable download (14.410648ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 341.400721

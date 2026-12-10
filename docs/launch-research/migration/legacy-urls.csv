@@ -1,0 +1,161 @@
+legacy_path,discovery,provisional_destination,required_review
+/,Live legacy sitemap,/,"Preserve path; compare scope, metadata and link behaviour"
+/about/,Live legacy sitemap,/about/,"Preserve path; compare scope, metadata and link behaviour"
+/api/newsletter,V1 source POST endpoint,,Retire old private/server surface after verified data reconciliation; no redirect for old POSTs
+/articles,V1 redirect alias pattern,,Expand known indexed alias URLs and map in one hop; pattern is not an index entry
+/articles/:page,V1 redirect alias pattern,,Expand known indexed alias URLs and map in one hop; pattern is not an index entry
+/articles/:slug,V1 redirect alias pattern,,Expand known indexed alias URLs and map in one hop; pattern is not an index entry
+/articles/tag/:tag,V1 redirect alias pattern,,Expand known indexed alias URLs and map in one hop; pattern is not an index entry
+/articles/tag/:tag/:page,V1 redirect alias pattern,,Expand known indexed alias URLs and map in one hop; pattern is not an index entry
+/backstage/newsletter/,V1 source owner route,,Retire old private/server surface after verified data reconciliation; no redirect for old POSTs
+/contact/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/events/,V1 source route,/resources/events/,Review content equivalence and release readiness before redirect or preserve
+/faq/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/field-notes/,V1 source route,/resources/field-notes/,Review content equivalence and release readiness before redirect or preserve
+/lead/,Live legacy sitemap,/lead/,"Preserve path; compare scope, metadata and link behaviour"
+/lead/ruck-clubs-on-social-media/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/lead/ruck-clubs/,Live legacy sitemap,/resources/ruck-clubs/,Review content equivalence and release readiness before redirect or preserve
+/lead/ruck-clubs/crew-culture/,Live legacy sitemap,/resources/ruck-clubs/crew-culture/,Review content equivalence and release readiness before redirect or preserve
+/lead/ruck-clubs/leadership-principles/,Live legacy sitemap,/resources/ruck-clubs/leadership-in-practice/,Review content equivalence and release readiness before redirect or preserve
+/lead/ruck-clubs/social-media/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/lead/ruck-clubs/start-a-club/,Live legacy sitemap,/resources/ruck-clubs/start-a-crew/,Review content equivalence and release readiness before redirect or preserve
+/learn/,Live legacy sitemap,/learn/,"Preserve path; compare scope, metadata and link behaviour"
+/learn/after-action-reviews/,Live legacy sitemap,/resources/field-notes/,Review content equivalence and release readiness before redirect or preserve
+/learn/after-action-reviews/aar-dublin-heavy-2015-06/,Live legacy sitemap,/resources/field-notes/dublin-heavy-2015/,Review content equivalence and release readiness before redirect or preserve
+/learn/after-action-reviews/aar-fan-dance-2017-10/,Live legacy sitemap,/resources/field-notes/fan-dance-2017/,Review content equivalence and release readiness before redirect or preserve
+/learn/after-action-reviews/aar-milton-memorial-tough-2024-04/,Live legacy sitemap,/resources/field-notes/milton-memorial-frankfurt-2024/,Review content equivalence and release readiness before redirect or preserve
+/learn/after-action-reviews/archive/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/,Live legacy sitemap,/resources/articles/,Review content equivalence and release readiness before redirect or preserve
+/learn/articles/2/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/advanced-rucking-techniques-for-competitive-athletes/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/building-rucking-programs-for-community-teams/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/family-rucking-building-resilience-together/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/fundamentals-of-proper-rucking-form/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/mental-resilience-techniques-for-ruckers/,Live legacy sitemap,/resources/articles/mental-resilience/,Review content equivalence and release readiness before redirect or preserve
+/learn/articles/nutrition-strategies-for-endurance-rucking/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/rucking-as-meditation-in-motion/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/rucking-for-community-response/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/rucking-gear-guide-essentials-for-every-mission/,Live legacy sitemap,/resources/articles/rucking-gear-guide/,Review content equivalence and release readiness before redirect or preserve
+/learn/articles/tag/advanced/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/beginners/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/community/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/competition/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/endurance/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/equipment/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/family/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/fueling/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/gear/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/helping-others/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/injury-prevention/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/leadership/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/mental-health/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/mindfulness/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/nutrition/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/performance/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/practical-skills/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/psychology/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/resilience/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/spirituality/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/team-building/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/technique/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/tag/training-programs/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/articles/why-shared-adversity-builds-teams/,Live legacy sitemap,/resources/articles/why-shared-adversity-builds-teams/,Confirm specific article matches
+/learn/knowledgebase/international-events/,Live legacy sitemap,/resources/events/,Review content equivalence and release readiness before redirect or preserve
+/learn/knowledgebase/international-events/camino/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/knowledgebase/international-events/corsica/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/knowledgebase/international-events/mammutmarsch/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/knowledgebase/international-events/mjolner/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/knowledgebase/international-events/nijmegen/,Live legacy sitemap,/resources/events/nijmegen/,Review content equivalence and release readiness before redirect or preserve
+/learn/knowledgebase/international-events/pilegrimsferden/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/learn/knowledgebase/recommended-reading/,Live legacy sitemap,/resources/reading/,Review content equivalence and release readiness before redirect or preserve
+/learn/library/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/library/,Live legacy sitemap,,Check previous purchase obligations and preserve suitable detail/support or archive
+/library/ruck-your-way-out/,Live legacy sitemap,,Check previous purchase obligations and preserve suitable detail/support or archive
+/maintenance.html,Observed v1 maintenance destination,,"Manual content, backlink and index review before mapping or retirement"
+/newsletter/,Live legacy sitemap,/newsletter/,Review content equivalence and release readiness before redirect or preserve
+/newsletter/archive/,Live legacy sitemap,,Preserve rights-cleared issues if any; retain a separate archive choice
+/privacy/,Live legacy sitemap,/privacy/,"Preserve path; compare scope, metadata and link behaviour"
+/red-rucker/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/red-rucker/1/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/red-rucker/2/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/red-rucker/3/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/robots.txt,Observed v1 robots file,/robots.txt,Review content equivalence and release readiness before redirect or preserve
+/routes/,V1 source route,/resources/routes/,Review content equivalence and release readiness before redirect or preserve
+/settings/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/sitemap-0.xml,Observed v1 sitemap child,/sitemap.xml,Review content equivalence and release readiness before redirect or preserve
+/sitemap-index.xml,Observed v1 sitemap index,/sitemap.xml,Review content equivalence and release readiness before redirect or preserve
+/social/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/start-here/,Live legacy sitemap,/learn/first-three-rucks/,Review content equivalence and release readiness before redirect or preserve
+/terms/,Live legacy sitemap,/terms/,"Preserve path; compare scope, metadata and link behaviour"
+/train/,Live legacy sitemap,/training/,Review content equivalence and release readiness before redirect or preserve
+/train/performance-kit/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/ankle-wrap/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/lower-body/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/lower-body/box-jump/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/lower-body/bulgarian-split-squat/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/lower-body/calf-raise/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/lower-body/deadlift/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/lower-body/glute-bridge/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/lower-body/kettlebell-swing/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/lower-body/lunge/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/lower-body/squat/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/lower-body/step-up/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/lower-body/wall-sit/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/upper-body/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/upper-body/bent-over-row/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/upper-body/bicep-curl/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/upper-body/dips/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/upper-body/face-pulls/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/upper-body/lateral-raise/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/upper-body/overhead-press/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/upper-body/plank/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/upper-body/pull-up/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/upper-body/push-up/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/upper-body/tricep-extension/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/release-ball/,Live legacy sitemap,,Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/programming-principles/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/testing/,Live legacy sitemap,/testing-library/,Review content equivalence and release readiness before redirect or preserve
+/train/testing/afpt/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/testing/ubbr/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/,Live legacy sitemap,/training/workouts/,Review content equivalence and release readiness before redirect or preserve
+/train/workouts/100-burpee-challenge/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/8-min-hiit-tabata/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/all/,Live legacy sitemap,/training/workouts/,Review content equivalence and release readiness before redirect or preserve
+/train/workouts/beatdown-pyramid/,Live legacy sitemap,/training/workouts/beatdown-pyramid/,Compare protocol and intent before redirect
+/train/workouts/beatdown-workout/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/catch-me-if-you-can-sandbag/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/catch-me-if-you-can/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/community-response-simulation/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/coupon-indian-run/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/do-the-harder-thing/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/emotm-pullups/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/endurance-challenger/,Live legacy sitemap,/training/workouts/endurance-challenger/,Compare protocol and intent before redirect
+/train/workouts/essential-basics/,Live legacy sitemap,/training/workouts/essential-basics/,Compare protocol and intent before redirect
+/train/workouts/filthy-fifty-sandbag/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/foundation-builder/,Live legacy sitemap,/training/workouts/foundation-builder/,Compare protocol and intent before redirect
+/train/workouts/four-mile-ruck-with-pt/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/hill-repeats/,Live legacy sitemap,/training/workouts/hill-repeats/,Compare protocol and intent before redirect
+/train/workouts/hill-work-coupon-variation/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/hill-work-tight-formation/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/iron-half-mile/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/kalsu-sandbag/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/lumberjack-20/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/night-operation/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/nijmegen-distance-march/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/recovery-flow/,Live legacy sitemap,/training/workouts/recovery-flow/,Compare protocol and intent before redirect
+/train/workouts/sand-baby-murph/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/sandbag-4x4/,Live legacy sitemap,/training/workouts/sandbag-4x4/,Compare protocol and intent before redirect
+/train/workouts/sandbag-fran/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/sandbag-murph/,Live legacy sitemap,/training/workouts/sandbag-murph/,Compare protocol and intent before redirect
+/train/workouts/sandbag-overhead-lunges/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/six-rounds-every-6-min/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/speed-and-agility/,Live legacy sitemap,/training/workouts/speed-and-agility/,Compare protocol and intent before redirect
+/train/workouts/strength-focus/,Live legacy sitemap,/training/workouts/strength-focus/,Compare protocol and intent before redirect
+/train/workouts/tactical-ruck/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/team-challenge/,Live legacy sitemap,/training/workouts/team-challenge/,Compare protocol and intent before redirect
+/train/workouts/the-chief-amrap/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/the-don/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/the-seven-hero/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/up-down-position/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"
+/train/workouts/urban-ruck/,Live legacy sitemap,/training/workouts/urban-ruck/,Compare protocol and intent before redirect
+/why-rucking/,Live legacy sitemap,,"Manual content, backlink and index review before mapping or retirement"

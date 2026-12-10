@@ -24,6 +24,10 @@ Collaborators: Q09 domain owners; Q10/R12/X04 UX asset policy, domain factual re
 
 Wave A candidate: bounded Q04 cleanup of four unit suites; full residual browser/copy inventory and validation still pending. No source, security or CI changes. Do not close Q04 until exhaustive review.
 
+## Public launch research
+
+The [5 December launch research](launch-research/README.md) records the proposed free guide, paid organiser kit and newsletter, plus the implementation and migration checks. Product validation, provider qualification and domain cutover remain open.
+
 ## Current inventory and acceptance status
 
 | Domain | Established baseline | Not established / remaining |
