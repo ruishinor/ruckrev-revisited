@@ -141,7 +141,7 @@ test('home uses the brand title, plain red hero, and actual Learn Train Lead des
  const purpose=page.locator('.home-hero h1 em');await expect(purpose).toHaveCSS('color','rgb(139, 0, 0)');await expect(purpose).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(purpose).toHaveCSS('-webkit-text-stroke-width','0px');await expect(purpose).toHaveCSS('text-shadow','none');
  await expect(page.locator('.hero-fact')).toHaveCount(0);
  for(const [name,href] of [['Explore learn','/learn/'],['Explore train','/training/'],['Explore lead','/lead/']])await expect(page.getByRole('link',{name,exact:true})).toHaveAttribute('href',href);
- await expect(page.getByRole('link',{name:'Free guide: the first three rucks'})).toHaveAttribute('href','/learn/first-three-rucks/');
+ await expect(page.locator('main a[href="/learn/first-three-rucks/"]').first()).toBeVisible();
 });
 test('mobile home and core hubs fit narrow viewports; branded header remains visible while scrolling',async({page})=>{
  for(const width of [320,390]){

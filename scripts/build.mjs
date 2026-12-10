@@ -4,6 +4,9 @@ import {communityPost} from '../src/data/community-posts.mjs';
 import { cp, mkdir, rm, readFile, writeFile, stat } from 'node:fs/promises';
 import {challenges,completionSheet} from '../src/data/challenges.mjs';
 import {routeInventory} from './route-inventory.mjs';
+import {launch,hiddenLaunchRoutes,launchRoutes} from '../src/data/launch.mjs';
+import {guide,guideLogPath,guideLogText,product,newsletter} from '../src/lib/launch-pages.mjs';
+import {routeHead,sitemapXml,robotsTxt} from './site-meta.mjs';
 import { fileURLToPath } from 'node:url';
 import { resolve, dirname, join } from 'node:path';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
@@ -11,8 +14,9 @@ const dist=join(root,'dist');
 await rm(dist,{recursive:true,force:true});await mkdir(dist,{recursive:true});
 for(const p of ['src','public'])await cp(join(root,p),p==='public'?dist:join(dist,p),{recursive:true});
 let i=0;
-for(const {path:p,template} of routeInventory){
- const dest=join(dist,p);await mkdir(dest,{recursive:true});
+const hidden=new Set(hiddenLaunchRoutes(launch));
+const descriptions={[launchRoutes.guide]:guide.description,[launchRoutes.product]:product.description,[launchRoutes.newsletter]:newsletter.promise};
+async function prerender(p,template){
  let html=await readFile(join(root,template),'utf8');
  const app={innerHTML:''},passive={addEventListener(){},setAttribute(){},getAttribute(){return 'false';},focus(){},value:''};
  globalThis.document={title:'',body:{append(){}},querySelector(s){if(s==='#app')return app;if(s==='h1')return null;if(['.mobile-toggle','#library-search','#test-search','#main'].includes(s))return passive;return null;}};
@@ -21,8 +25,20 @@ for(const {path:p,template} of routeInventory){
  if(!app.innerHTML.includes('<main'))throw Error('Missing static markup: '+p);
  const h1=app.innerHTML.match(/<h1[^>]*>(.*?)<\/h1>/s)?.[1]?.replace(/<br\s*\/?\s*>/g,' ').replace(/<[^>]+>/g,'')||'Rucking Revolution';
  html=html.replace('<title>Rucking Revolution</title>',`<title>${p?h1+' | Rucking Revolution':'Rucking Revolution'}</title>`).replace('<div id="app"></div>',`<div id="app">${app.innerHTML}</div>`);
+ return html;
+}
+for(const {path:p,template} of routeInventory){
+ const dest=join(dist,p);await mkdir(dest,{recursive:true});
+ const route=p?'/'+p+'/':'/';
+ const html=routeHead(await prerender(p,template),{origin:launch.canonicalOrigin,route,description:descriptions[route],noindex:hidden.has(route)});
  await writeFile(join(dest,'index.html'),html);
 }
+// Real 404 response body for retired and unknown URLs, including old v1 addresses after the domain moves.
+await writeFile(join(dist,'404.html'),routeHead(await prerender('__not-found__','index.html'),{origin:launch.canonicalOrigin,route:null,noindex:true}));
+await writeFile(join(dist,'sitemap.xml'),sitemapXml(launch.canonicalOrigin,routeInventory.map(r=>r.path?'/'+r.path+'/':'/').filter(r=>!hidden.has(r))));
+await writeFile(join(dist,'robots.txt'),robotsTxt(launch.canonicalOrigin));
+await mkdir(join(dist,'downloads'),{recursive:true});
+await writeFile(join(dist,guideLogPath.slice(1)),guideLogText(),'utf8');
 await mkdir(join(dist,'challenge-records'),{recursive:true});
 for(const c of challenges)await writeFile(join(dist,'challenge-records',c.id+'.txt'),completionSheet(c),'utf8');
 await mkdir(join(dist,'challenge-posts'),{recursive:true});

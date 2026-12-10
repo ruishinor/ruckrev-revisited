@@ -10,7 +10,7 @@ import {challengeRoutes} from '../src/data/challenges.mjs';
 const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
 test('shared inventory retains every original route and template; rejects duplicates and unsafe paths',async()=>{
  const base=['','training','resources','about','testing-library','testing-library/compare',...assessments.map(a=>'testing-library/'+a.id)];
- const extra=[...Object.keys(sections).map(x=>x.slice(1,-1)),...Object.keys(entries).map(x=>x.slice(1,-1)),'references','privacy','terms','learn','lead','learn/first-three-rucks','my-training',...challengeRoutes.map(x=>x.slice(1,-1))];
+ const extra=[...Object.keys(sections).map(x=>x.slice(1,-1)),...Object.keys(entries).map(x=>x.slice(1,-1)),'references','privacy','terms','learn','lead','learn/first-three-rucks','my-training',...challengeRoutes.map(x=>x.slice(1,-1)),'resources/group-ruck-kit','newsletter'];
  assert.deepEqual(routeInventory.map(x=>x.path),[...base,...extra]);
  const preserved=JSON.parse(await read('test/fixtures/preserved-route-paths.json'));const current=new Set(routeInventory.map(x=>x.path));for(const path of preserved)assert.ok(current.has(path),`Existing public route removed without reviewed migration: ${path}`);
  for(const x of routeInventory){assert.equal(x.template,base.includes(x.path)&&x.path?x.path+'/index.html':'index.html');assert.ok((await stat(new URL('../'+x.template,import.meta.url))).isFile());}

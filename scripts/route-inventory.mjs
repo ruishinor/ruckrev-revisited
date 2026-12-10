@@ -9,7 +9,7 @@ export function makeRouteInventory({sectionPaths,entryPaths,assessmentIds,challe
   return path.slice(1,-1);
  };
  const base = ['', 'training', 'resources', 'about', 'testing-library', 'testing-library/compare', ...assessmentIds.map(id=>{if(typeof id!=='string'||!/^[-a-z0-9]+$/.test(id))throw Error(`Invalid route assessment ID: ${id}`);return strip(`/testing-library/${id}/`);})];
- const extra = [...sectionPaths.map(strip), ...entryPaths.map(strip), 'references','privacy','terms','learn','lead','learn/first-three-rucks','my-training', ...challengePaths.map(strip)];
+ const extra = [...sectionPaths.map(strip), ...entryPaths.map(strip), 'references','privacy','terms','learn','lead','learn/first-three-rucks','my-training', ...challengePaths.map(strip), 'resources/group-ruck-kit', 'newsletter'];
  const routes = [...base.map(path=>({path,template:path?`${path}/index.html`:'index.html'})), ...extra.map(path=>({path,template:'index.html'}))];
  const seen = new Set();
  for (const route of routes) { if (seen.has(route.path)) throw Error(`Duplicate route: /${route.path}`); seen.add(route.path); }
