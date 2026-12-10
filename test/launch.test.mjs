@@ -67,7 +67,7 @@ test('live offerings render one approved outbound action with consumer details b
 
 test('invalid live configuration stops the build instead of reaching visitors', () => {
   const hosts = ['shop.example.test'];
-  for (const bad of ['http://shop.example.test/b/kit', 'https://shop.example.test/b/kit?ref=1', 'https://shop.example.test/b/kit#x', 'https://user:pw@shop.example.test/b/kit', 'https://shop.example.test:8443/b/kit', 'https://evil.example.test/b/kit', 'https://shop.example.test/', 'javascript:alert(1)', 'not a url', ' https://shop.example.test/b/kit']) {
+  for (const bad of ['http://shop.example.test/b/kit', 'https://shop.example.test/b/kit?ref=1', 'https://shop.example.test/b/kit#x', 'https://shop.example.test/b/kit?', 'https://shop.example.test/b/kit#', 'https://user:pw@shop.example.test/b/kit', 'https://shop.example.test:8443/b/kit', 'https://evil.example.test/b/kit', 'https://shop.example.test/', 'javascript:alert(1)', 'not a url', ' https://shop.example.test/b/kit']) {
     assert.throws(() => approvedDestination(bad, hosts), bad);
   }
   assert.throws(() => approvedDestination('https://shop.example.test/b/kit', []));

@@ -62,6 +62,7 @@ export function approvedDestination(value, allowedHosts) {
   try { url = new URL(value); } catch { throw new Error('A launch destination must be an absolute URL.'); }
   const hosts = Array.isArray(allowedHosts) ? allowedHosts : [];
   const ok = url.protocol === 'https:' && !url.username && !url.password && !url.port && !url.search && !url.hash
+    && !/[?#]/.test(url.href)
     && url.pathname.length > 1 && hosts.length > 0 && hosts.includes(url.hostname) && String(value) === url.href;
   if (!ok) throw new Error(`Launch destination is not an approved provider URL: ${value}`);
   return url.href;
