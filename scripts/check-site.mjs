@@ -6,6 +6,8 @@ import { assessments } from '../src/data/assessments.mjs';
 import {challenges,completionSheet} from '../src/data/challenges.mjs';
 import {routeInventory} from './route-inventory.mjs';
 import { auditPhotoPlacements } from './photo-policy.mjs';
+import { findRestricted } from './asset-exposure.mjs';
+import { launch, hiddenLaunchRoutes } from '../src/data/launch.mjs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root=resolve(fileURLToPath(new URL('../dist/',import.meta.url)));
@@ -48,3 +50,8 @@ const logoBase64=(await readFile(join(root,'assets/brand-mark.png'))).toString('
 for(const c of challenges){const svg=await readFile(join(root,'challenge-posts',c.id+'.svg'),'utf8');if(svg!==challengeCard(c,logoBase64))throw Error('Incorrect or missing branded card '+c.id);}
 for(const c of challenges){if(!Object.hasOwn(photoScenes,c.id))continue;const photo=(await readFile(join(root,'..','artwork/challenges',c.id+'.jpg'))).toString('base64');const svg=await readFile(join(root,'challenge-posts',c.id+'-photo.svg'),'utf8');if(svg!==challengePhoto(c,logoBase64,photo))throw Error('Incorrect photographic illustration '+c.id);}
 await auditPhotoPlacements(root,routes,css,assessments);
+const restricted=await findRestricted(root);if(restricted.length)throw Error(`Restricted document or archive files in static output: ${restricted.join(', ')}`);
+const sitemap=await readFile(join(root,'sitemap.xml'),'utf8');for(const route of hiddenLaunchRoutes(launch))if(sitemap.includes(launch.canonicalOrigin+route+'<'))throw Error(`Hidden launch route listed in sitemap: ${route}`);
+for(const path of routes){const html=await readFile(join(root,path,'index.html'),'utf8');if(!html.includes(`<link rel="canonical" href="${launch.canonicalOrigin}/${path?path+'/':''}"/>`))throw Error(`Canonical URL missing: ${path}`);}
+if(!(await readFile(join(root,'404.html'),'utf8')).includes('<meta name="robots" content="noindex"/>'))throw Error('404 page must not be indexed');
+console.log('Launch metadata, sitemap and restricted-file checks passed.');

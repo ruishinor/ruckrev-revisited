@@ -1,0 +1,161 @@
+legacy_path,decision,destination,basis
+/,preserve,/,Same path in v2
+/about/,preserve,/about/,Same path in v2
+/api/newsletter,retire,,Old server endpoint; v2 has no form endpoint. Reconcile any v1 webhook subscribers separately (D-N4)
+/articles,internal-pattern,,"v1 alias pattern, not an indexed page; expand only if Search Console lists real URLs"
+/articles/:page,internal-pattern,,"v1 alias pattern, not an indexed page; expand only if Search Console lists real URLs"
+/articles/:slug,internal-pattern,,"v1 alias pattern, not an indexed page; expand only if Search Console lists real URLs"
+/articles/tag/:tag,internal-pattern,,"v1 alias pattern, not an indexed page; expand only if Search Console lists real URLs"
+/articles/tag/:tag/:page,internal-pattern,,"v1 alias pattern, not an indexed page; expand only if Search Console lists real URLs"
+/backstage/newsletter/,retire,,Private v1 admin surface; not carried over
+/contact/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/events/,redirect,/resources/events/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/faq/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/field-notes/,redirect,/resources/field-notes/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/lead/,preserve,/lead/,Same path in v2
+/lead/ruck-clubs-on-social-media/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/lead/ruck-clubs/,redirect,/resources/ruck-clubs/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/lead/ruck-clubs/crew-culture/,redirect,/resources/ruck-clubs/crew-culture/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/lead/ruck-clubs/leadership-principles/,redirect,/resources/ruck-clubs/leadership-in-practice/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/lead/ruck-clubs/social-media/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/lead/ruck-clubs/start-a-club/,redirect,/resources/ruck-clubs/start-a-crew/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/learn/,preserve,/learn/,Same path in v2
+/learn/after-action-reviews/,redirect,/resources/field-notes/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/learn/after-action-reviews/aar-dublin-heavy-2015-06/,redirect,/resources/field-notes/dublin-heavy-2015/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/learn/after-action-reviews/aar-fan-dance-2017-10/,redirect,/resources/field-notes/fan-dance-2017/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/learn/after-action-reviews/aar-milton-memorial-tough-2024-04/,redirect,/resources/field-notes/milton-memorial-frankfurt-2024/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/learn/after-action-reviews/archive/,redirect,/resources/field-notes/,Archive listing to current field-notes listing
+/learn/articles/,redirect,/resources/articles/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/learn/articles/2/,retire,,v1 pagination page
+/learn/articles/advanced-rucking-techniques-for-competitive-athletes/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/learn/articles/building-rucking-programs-for-community-teams/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/learn/articles/family-rucking-building-resilience-together/,redirect,/resources/articles/family-rucking/,Same topic and purpose; v1 and v2 titles compared 2026-12-10
+/learn/articles/fundamentals-of-proper-rucking-form/,redirect,/resources/articles/fundamentals-of-rucking-form/,Same topic and purpose; v1 and v2 titles compared 2026-12-10
+/learn/articles/mental-resilience-techniques-for-ruckers/,redirect,/resources/articles/mental-resilience/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/learn/articles/nutrition-strategies-for-endurance-rucking/,redirect,/resources/articles/nutrition-for-endurance/,Same topic and purpose; v1 and v2 titles compared 2026-12-10
+/learn/articles/rucking-as-meditation-in-motion/,redirect,/resources/articles/rucking-mindfulness/,Same topic and purpose; v1 and v2 titles compared 2026-12-10
+/learn/articles/rucking-for-community-response/,redirect,/resources/articles/rucking-for-community/,Same topic and purpose; v1 and v2 titles compared 2026-12-10
+/learn/articles/rucking-gear-guide-essentials-for-every-mission/,redirect,/resources/articles/rucking-gear-guide/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/learn/articles/tag/advanced/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/beginners/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/community/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/competition/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/endurance/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/equipment/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/family/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/fueling/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/gear/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/helping-others/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/injury-prevention/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/leadership/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/mental-health/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/mindfulness/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/nutrition/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/performance/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/practical-skills/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/psychology/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/resilience/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/spirituality/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/team-building/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/technique/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/tag/training-programs/,retire,,v1 tag listing; no v2 tag pages. Honest 404 with links unless Search Console shows valuable links
+/learn/articles/why-shared-adversity-builds-teams/,redirect,/resources/articles/why-shared-adversity-builds-teams/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/learn/knowledgebase/international-events/,redirect,/resources/events/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/learn/knowledgebase/international-events/camino/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/learn/knowledgebase/international-events/corsica/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/learn/knowledgebase/international-events/mammutmarsch/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/learn/knowledgebase/international-events/mjolner/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/learn/knowledgebase/international-events/nijmegen/,redirect,/resources/events/nijmegen/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/learn/knowledgebase/international-events/pilegrimsferden/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/learn/knowledgebase/recommended-reading/,redirect,/resources/reading/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/learn/library/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/library/,review,,Needs owner content decision and Search Console/backlink check: Check previous purchase obligations and preserve suitable detail/support or archive
+/library/ruck-your-way-out/,review,,"Legacy paid book. Confirm Gumroad account, past buyers and support route before retiring or archiving (D-C5)"
+/maintenance.html,retire,,Temporary v1 maintenance page
+/newsletter/,preserve,/newsletter/,New v2 newsletter page at same path
+/newsletter/archive/,review,,Keep only if v1 issues were actually sent and rights-cleared (D-N4)
+/privacy/,preserve,/privacy/,Same path in v2; v2 notice replaces v1 notice
+/red-rucker/,retire,,Unpublished Red Rucker material stays outside v2 (LESSONS-LEARNED LL37); owner to confirm
+/red-rucker/1/,retire,,Unpublished Red Rucker material stays outside v2 (LESSONS-LEARNED LL37); owner to confirm
+/red-rucker/2/,retire,,Unpublished Red Rucker material stays outside v2 (LESSONS-LEARNED LL37); owner to confirm
+/red-rucker/3/,retire,,Unpublished Red Rucker material stays outside v2 (LESSONS-LEARNED LL37); owner to confirm
+/robots.txt,preserve,/robots.txt,Generated by v2 build
+/routes/,redirect,/resources/routes/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/settings/,retire,,v1 browser settings page; v2 has no equivalent. Local data is origin-specific
+/sitemap-0.xml,redirect,/sitemap.xml,Old sitemap files point crawlers to the new sitemap
+/sitemap-index.xml,redirect,/sitemap.xml,Old sitemap files point crawlers to the new sitemap
+/social/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/start-here/,redirect,/learn/first-three-rucks/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/terms/,preserve,/terms/,Same path in v2; v2 terms replace v1 terms
+/train/,redirect,/training/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/train/performance-kit/,review,,Needs owner content decision and Search Console/backlink check: Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/ankle-wrap/,review,,Needs owner content decision and Search Console/backlink check: Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/lower-body/,redirect,/training/strength/,Exercise listing to current strength exercise listing
+/train/performance-kit/mobility-band/lower-body/box-jump/,redirect,/training/strength/box-jump/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/lower-body/bulgarian-split-squat/,redirect,/training/strength/bulgarian-split-squat/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/lower-body/calf-raise/,redirect,/training/strength/calf-raise/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/lower-body/deadlift/,redirect,/training/strength/deadlift/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/lower-body/glute-bridge/,redirect,/training/strength/glute-bridge/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/lower-body/kettlebell-swing/,redirect,/training/strength/kettlebell-swing/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/lower-body/lunge/,redirect,/training/strength/lunge/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/lower-body/squat/,redirect,/training/strength/squat/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/lower-body/step-up/,redirect,/training/strength/step-up/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/lower-body/wall-sit/,redirect,/training/strength/wall-sit/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/upper-body/,redirect,/training/strength/,Exercise listing to current strength exercise listing
+/train/performance-kit/mobility-band/upper-body/bent-over-row/,review,,Needs owner content decision and Search Console/backlink check: Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/performance-kit/mobility-band/upper-body/bicep-curl/,redirect,/training/strength/bicep-curl/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/upper-body/dips/,redirect,/training/strength/dips/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/upper-body/face-pulls/,redirect,/training/strength/face-pull/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/upper-body/lateral-raise/,redirect,/training/strength/lateral-raise/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/upper-body/overhead-press/,redirect,/training/strength/overhead-press/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/upper-body/plank/,redirect,/training/strength/plank/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/upper-body/pull-up/,redirect,/training/strength/pull-up/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/upper-body/push-up/,redirect,/training/strength/push-up/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/mobility-band/upper-body/tricep-extension/,redirect,/training/strength/tricep-extension/,"Same movement; v1 page was a resistance-band variant, v2 page covers the movement with equipment options"
+/train/performance-kit/release-ball/,review,,Needs owner content decision and Search Console/backlink check: Review backlink and training intent; prefer exact preserved page or appropriate retirement
+/train/programming-principles/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/testing/,redirect,/testing-library/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/train/testing/afpt/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/testing/ubbr/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/,redirect,/training/workouts/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/train/workouts/100-burpee-challenge/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/8-min-hiit-tabata/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/all/,redirect,/training/workouts/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/train/workouts/beatdown-pyramid/,redirect,/training/workouts/beatdown-pyramid/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/train/workouts/beatdown-workout/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/catch-me-if-you-can-sandbag/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/catch-me-if-you-can/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/community-response-simulation/,redirect,/training/workouts/community-response/,Same workout format and purpose; v1 and v2 descriptions compared 2026-12-10
+/train/workouts/coupon-indian-run/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/do-the-harder-thing/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/emotm-pullups/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/endurance-challenger/,redirect,/training/workouts/endurance-challenger/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/train/workouts/essential-basics/,redirect,/training/workouts/essential-basics/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/train/workouts/filthy-fifty-sandbag/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/foundation-builder/,redirect,/training/workouts/foundation-builder/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/train/workouts/four-mile-ruck-with-pt/,redirect,/training/workouts/four-mile-ruck/,Same workout format and purpose; v1 and v2 descriptions compared 2026-12-10
+/train/workouts/hill-repeats/,redirect,/training/workouts/hill-repeats/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/train/workouts/hill-work-coupon-variation/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/hill-work-tight-formation/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/iron-half-mile/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/kalsu-sandbag/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/lumberjack-20/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/night-operation/,redirect,/training/workouts/night-ruck/,Same workout format and purpose; v1 and v2 descriptions compared 2026-12-10
+/train/workouts/nijmegen-distance-march/,redirect,/training/workouts/nijmegen-distance/,Same workout format and purpose; v1 and v2 descriptions compared 2026-12-10
+/train/workouts/recovery-flow/,redirect,/training/workouts/recovery-flow/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/train/workouts/sand-baby-murph/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/sandbag-4x4/,redirect,/training/workouts/sandbag-4x4/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/train/workouts/sandbag-fran/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/sandbag-murph/,redirect,/training/workouts/sandbag-murph/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/train/workouts/sandbag-overhead-lunges/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/six-rounds-every-6-min/,redirect,/training/workouts/six-minute-rounds/,Same workout format and purpose; v1 and v2 descriptions compared 2026-12-10
+/train/workouts/speed-and-agility/,redirect,/training/workouts/speed-and-agility/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/train/workouts/strength-focus/,redirect,/training/workouts/strength-focus/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/train/workouts/tactical-ruck/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/team-challenge/,redirect,/training/workouts/team-challenge/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/train/workouts/the-chief-amrap/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/the-don/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/the-seven-hero/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/up-down-position/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"
+/train/workouts/urban-ruck/,redirect,/training/workouts/urban-ruck/,Research provisional mapping; v1 and v2 titles and purpose compared 2026-12-10
+/why-rucking/,review,,"Needs owner content decision and Search Console/backlink check: Manual content, backlink and index review before mapping or retirement"

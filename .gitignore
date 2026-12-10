@@ -6,3 +6,7 @@ test-results/
 !.env.example
 .vscode/
 /dist/
+
+# Owner-held publication and product files never belong in this public repository.
+owner-held/
+private/

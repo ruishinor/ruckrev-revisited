@@ -27,6 +27,21 @@
           "value": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
         }
       ]
+    },
+    {
+      "source": "/(.*)",
+      "missing": [
+        {
+          "type": "host",
+          "value": "ruckingrevolution.org"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ],
   "installCommand": "npm ci --omit=dev --ignore-scripts --no-audit --no-fund",
@@ -79,6 +94,686 @@
     {
       "source": "/resources/field-notes/nijmegen-marching-tradition/",
       "destination": "/resources/events/nijmegen/",
+      "permanent": true
+    },
+    {
+      "source": "/events/",
+      "destination": "/resources/events/",
+      "permanent": true
+    },
+    {
+      "source": "/events",
+      "destination": "/resources/events/",
+      "permanent": true
+    },
+    {
+      "source": "/field-notes/",
+      "destination": "/resources/field-notes/",
+      "permanent": true
+    },
+    {
+      "source": "/field-notes",
+      "destination": "/resources/field-notes/",
+      "permanent": true
+    },
+    {
+      "source": "/lead/ruck-clubs/",
+      "destination": "/resources/ruck-clubs/",
+      "permanent": true
+    },
+    {
+      "source": "/lead/ruck-clubs",
+      "destination": "/resources/ruck-clubs/",
+      "permanent": true
+    },
+    {
+      "source": "/lead/ruck-clubs/crew-culture/",
+      "destination": "/resources/ruck-clubs/crew-culture/",
+      "permanent": true
+    },
+    {
+      "source": "/lead/ruck-clubs/crew-culture",
+      "destination": "/resources/ruck-clubs/crew-culture/",
+      "permanent": true
+    },
+    {
+      "source": "/lead/ruck-clubs/leadership-principles/",
+      "destination": "/resources/ruck-clubs/leadership-in-practice/",
+      "permanent": true
+    },
+    {
+      "source": "/lead/ruck-clubs/leadership-principles",
+      "destination": "/resources/ruck-clubs/leadership-in-practice/",
+      "permanent": true
+    },
+    {
+      "source": "/lead/ruck-clubs/start-a-club/",
+      "destination": "/resources/ruck-clubs/start-a-crew/",
+      "permanent": true
+    },
+    {
+      "source": "/lead/ruck-clubs/start-a-club",
+      "destination": "/resources/ruck-clubs/start-a-crew/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/after-action-reviews/",
+      "destination": "/resources/field-notes/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/after-action-reviews",
+      "destination": "/resources/field-notes/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/after-action-reviews/aar-dublin-heavy-2015-06/",
+      "destination": "/resources/field-notes/dublin-heavy-2015/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/after-action-reviews/aar-dublin-heavy-2015-06",
+      "destination": "/resources/field-notes/dublin-heavy-2015/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/after-action-reviews/aar-fan-dance-2017-10/",
+      "destination": "/resources/field-notes/fan-dance-2017/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/after-action-reviews/aar-fan-dance-2017-10",
+      "destination": "/resources/field-notes/fan-dance-2017/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/after-action-reviews/aar-milton-memorial-tough-2024-04/",
+      "destination": "/resources/field-notes/milton-memorial-frankfurt-2024/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/after-action-reviews/aar-milton-memorial-tough-2024-04",
+      "destination": "/resources/field-notes/milton-memorial-frankfurt-2024/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/after-action-reviews/archive/",
+      "destination": "/resources/field-notes/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/after-action-reviews/archive",
+      "destination": "/resources/field-notes/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles/",
+      "destination": "/resources/articles/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles",
+      "destination": "/resources/articles/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles/family-rucking-building-resilience-together/",
+      "destination": "/resources/articles/family-rucking/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles/family-rucking-building-resilience-together",
+      "destination": "/resources/articles/family-rucking/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles/fundamentals-of-proper-rucking-form/",
+      "destination": "/resources/articles/fundamentals-of-rucking-form/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles/fundamentals-of-proper-rucking-form",
+      "destination": "/resources/articles/fundamentals-of-rucking-form/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles/mental-resilience-techniques-for-ruckers/",
+      "destination": "/resources/articles/mental-resilience/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles/mental-resilience-techniques-for-ruckers",
+      "destination": "/resources/articles/mental-resilience/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles/nutrition-strategies-for-endurance-rucking/",
+      "destination": "/resources/articles/nutrition-for-endurance/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles/nutrition-strategies-for-endurance-rucking",
+      "destination": "/resources/articles/nutrition-for-endurance/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles/rucking-as-meditation-in-motion/",
+      "destination": "/resources/articles/rucking-mindfulness/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles/rucking-as-meditation-in-motion",
+      "destination": "/resources/articles/rucking-mindfulness/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles/rucking-for-community-response/",
+      "destination": "/resources/articles/rucking-for-community/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles/rucking-for-community-response",
+      "destination": "/resources/articles/rucking-for-community/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles/rucking-gear-guide-essentials-for-every-mission/",
+      "destination": "/resources/articles/rucking-gear-guide/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles/rucking-gear-guide-essentials-for-every-mission",
+      "destination": "/resources/articles/rucking-gear-guide/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles/why-shared-adversity-builds-teams/",
+      "destination": "/resources/articles/why-shared-adversity-builds-teams/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/articles/why-shared-adversity-builds-teams",
+      "destination": "/resources/articles/why-shared-adversity-builds-teams/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/knowledgebase/international-events/",
+      "destination": "/resources/events/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/knowledgebase/international-events",
+      "destination": "/resources/events/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/knowledgebase/international-events/nijmegen/",
+      "destination": "/resources/events/nijmegen/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/knowledgebase/international-events/nijmegen",
+      "destination": "/resources/events/nijmegen/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/knowledgebase/recommended-reading/",
+      "destination": "/resources/reading/",
+      "permanent": true
+    },
+    {
+      "source": "/learn/knowledgebase/recommended-reading",
+      "destination": "/resources/reading/",
+      "permanent": true
+    },
+    {
+      "source": "/routes/",
+      "destination": "/resources/routes/",
+      "permanent": true
+    },
+    {
+      "source": "/routes",
+      "destination": "/resources/routes/",
+      "permanent": true
+    },
+    {
+      "source": "/sitemap-0.xml",
+      "destination": "/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/sitemap-index.xml",
+      "destination": "/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/start-here/",
+      "destination": "/learn/first-three-rucks/",
+      "permanent": true
+    },
+    {
+      "source": "/start-here",
+      "destination": "/learn/first-three-rucks/",
+      "permanent": true
+    },
+    {
+      "source": "/train/",
+      "destination": "/training/",
+      "permanent": true
+    },
+    {
+      "source": "/train",
+      "destination": "/training/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/",
+      "destination": "/training/strength/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body",
+      "destination": "/training/strength/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/box-jump/",
+      "destination": "/training/strength/box-jump/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/box-jump",
+      "destination": "/training/strength/box-jump/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/bulgarian-split-squat/",
+      "destination": "/training/strength/bulgarian-split-squat/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/bulgarian-split-squat",
+      "destination": "/training/strength/bulgarian-split-squat/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/calf-raise/",
+      "destination": "/training/strength/calf-raise/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/calf-raise",
+      "destination": "/training/strength/calf-raise/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/deadlift/",
+      "destination": "/training/strength/deadlift/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/deadlift",
+      "destination": "/training/strength/deadlift/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/glute-bridge/",
+      "destination": "/training/strength/glute-bridge/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/glute-bridge",
+      "destination": "/training/strength/glute-bridge/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/kettlebell-swing/",
+      "destination": "/training/strength/kettlebell-swing/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/kettlebell-swing",
+      "destination": "/training/strength/kettlebell-swing/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/lunge/",
+      "destination": "/training/strength/lunge/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/lunge",
+      "destination": "/training/strength/lunge/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/squat/",
+      "destination": "/training/strength/squat/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/squat",
+      "destination": "/training/strength/squat/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/step-up/",
+      "destination": "/training/strength/step-up/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/step-up",
+      "destination": "/training/strength/step-up/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/wall-sit/",
+      "destination": "/training/strength/wall-sit/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/lower-body/wall-sit",
+      "destination": "/training/strength/wall-sit/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/",
+      "destination": "/training/strength/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body",
+      "destination": "/training/strength/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/bicep-curl/",
+      "destination": "/training/strength/bicep-curl/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/bicep-curl",
+      "destination": "/training/strength/bicep-curl/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/dips/",
+      "destination": "/training/strength/dips/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/dips",
+      "destination": "/training/strength/dips/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/face-pulls/",
+      "destination": "/training/strength/face-pull/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/face-pulls",
+      "destination": "/training/strength/face-pull/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/lateral-raise/",
+      "destination": "/training/strength/lateral-raise/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/lateral-raise",
+      "destination": "/training/strength/lateral-raise/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/overhead-press/",
+      "destination": "/training/strength/overhead-press/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/overhead-press",
+      "destination": "/training/strength/overhead-press/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/plank/",
+      "destination": "/training/strength/plank/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/plank",
+      "destination": "/training/strength/plank/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/pull-up/",
+      "destination": "/training/strength/pull-up/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/pull-up",
+      "destination": "/training/strength/pull-up/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/push-up/",
+      "destination": "/training/strength/push-up/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/push-up",
+      "destination": "/training/strength/push-up/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/tricep-extension/",
+      "destination": "/training/strength/tricep-extension/",
+      "permanent": true
+    },
+    {
+      "source": "/train/performance-kit/mobility-band/upper-body/tricep-extension",
+      "destination": "/training/strength/tricep-extension/",
+      "permanent": true
+    },
+    {
+      "source": "/train/testing/",
+      "destination": "/testing-library/",
+      "permanent": true
+    },
+    {
+      "source": "/train/testing",
+      "destination": "/testing-library/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/",
+      "destination": "/training/workouts/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts",
+      "destination": "/training/workouts/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/all/",
+      "destination": "/training/workouts/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/all",
+      "destination": "/training/workouts/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/beatdown-pyramid/",
+      "destination": "/training/workouts/beatdown-pyramid/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/beatdown-pyramid",
+      "destination": "/training/workouts/beatdown-pyramid/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/community-response-simulation/",
+      "destination": "/training/workouts/community-response/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/community-response-simulation",
+      "destination": "/training/workouts/community-response/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/endurance-challenger/",
+      "destination": "/training/workouts/endurance-challenger/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/endurance-challenger",
+      "destination": "/training/workouts/endurance-challenger/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/essential-basics/",
+      "destination": "/training/workouts/essential-basics/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/essential-basics",
+      "destination": "/training/workouts/essential-basics/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/foundation-builder/",
+      "destination": "/training/workouts/foundation-builder/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/foundation-builder",
+      "destination": "/training/workouts/foundation-builder/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/four-mile-ruck-with-pt/",
+      "destination": "/training/workouts/four-mile-ruck/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/four-mile-ruck-with-pt",
+      "destination": "/training/workouts/four-mile-ruck/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/hill-repeats/",
+      "destination": "/training/workouts/hill-repeats/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/hill-repeats",
+      "destination": "/training/workouts/hill-repeats/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/night-operation/",
+      "destination": "/training/workouts/night-ruck/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/night-operation",
+      "destination": "/training/workouts/night-ruck/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/nijmegen-distance-march/",
+      "destination": "/training/workouts/nijmegen-distance/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/nijmegen-distance-march",
+      "destination": "/training/workouts/nijmegen-distance/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/recovery-flow/",
+      "destination": "/training/workouts/recovery-flow/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/recovery-flow",
+      "destination": "/training/workouts/recovery-flow/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/sandbag-4x4/",
+      "destination": "/training/workouts/sandbag-4x4/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/sandbag-4x4",
+      "destination": "/training/workouts/sandbag-4x4/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/sandbag-murph/",
+      "destination": "/training/workouts/sandbag-murph/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/sandbag-murph",
+      "destination": "/training/workouts/sandbag-murph/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/six-rounds-every-6-min/",
+      "destination": "/training/workouts/six-minute-rounds/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/six-rounds-every-6-min",
+      "destination": "/training/workouts/six-minute-rounds/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/speed-and-agility/",
+      "destination": "/training/workouts/speed-and-agility/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/speed-and-agility",
+      "destination": "/training/workouts/speed-and-agility/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/strength-focus/",
+      "destination": "/training/workouts/strength-focus/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/strength-focus",
+      "destination": "/training/workouts/strength-focus/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/team-challenge/",
+      "destination": "/training/workouts/team-challenge/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/team-challenge",
+      "destination": "/training/workouts/team-challenge/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/urban-ruck/",
+      "destination": "/training/workouts/urban-ruck/",
+      "permanent": true
+    },
+    {
+      "source": "/train/workouts/urban-ruck",
+      "destination": "/training/workouts/urban-ruck/",
       "permanent": true
     }
   ]

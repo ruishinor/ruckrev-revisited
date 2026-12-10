@@ -24,6 +24,12 @@ Collaborators: Q09 domain owners; Q10/R12/X04 UX asset policy, domain factual re
 
 Wave A candidate: bounded Q04 cleanup of four unit suites; full residual browser/copy inventory and validation still pending. No source, security or CI changes. Do not close Q04 until exhaustive review.
 
+## Public launch research
+
+The [5 December launch research](launch-research/README.md) records the proposed free guide, paid organiser kit and newsletter, plus the implementation and migration checks. Product validation, provider qualification and domain cutover remain open.
+
+**Launch candidate, 10 December 2026.** Branch `charlie/clever-wozniak-iahqb7` integrates the revised free guide, a hidden kit page and a hidden newsletter page behind fail-closed launch switches. It adds canonical links, sitemap, robots, host-conditioned noindex, a 404 page, a paid-file guard and 160 reviewed legacy URL decisions. Not merged: a merge deploys production. Status of each gate: [launch checklist](launch/LAUNCH-CHECKLIST.md). Owner decisions: [decision register](launch/DECISIONS.md). Provider qualification (newsletter and shop), the comparison exercise with real volunteers, editorial approval and cutover remain open.
+
 ## Current inventory and acceptance status
 
 | Domain | Established baseline | Not established / remaining |

@@ -318,3 +318,50 @@ main .guide-body .original-reading li{margin-bottom:10px}
  .challenge-detail .challenge-share textarea{min-width:0;max-width:100%}
  .challenge-detail .button{min-width:0;max-width:100%;overflow-wrap:anywhere}
 }
+
+/* Launch offerings: free guide, organiser kit and newsletter. Reuses existing panels, tokens and link styles. */
+.first-three-rucks,.product-page,.newsletter-page{max-width:860px}
+.first-three-rucks>p,.product-page>p,.newsletter-page>p,.guide-step p,.guide-log p,.launch-page .content-panel p,.launch-page .content-panel li{font-size:16px;line-height:1.7;color:var(--muted)}
+.guide-step h2 .step-number{color:var(--rr-heading-red)}
+.guide-options{padding-left:1.2em;margin:0 0 1em}.guide-options li{margin-bottom:.6em;font-size:16px;line-height:1.6;color:var(--muted)}.guide-options strong{color:var(--text)}
+.log-table-wrap{overflow-x:auto}
+.walk-log{width:100%;border-collapse:collapse;font-size:15px;line-height:1.45}
+.walk-log th,.walk-log td{border:1px solid var(--border);padding:10px 12px;text-align:left;vertical-align:top}
+.walk-log thead th{background:var(--panel2);color:var(--text)}
+.walk-log td{color:var(--muted)}.walk-log .log-blank{display:block;min-height:2.4em}
+.guide-actions [hidden]{display:none!important}
+.guide-actions{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;margin-top:16px}
+.guide-next{margin-top:8px}.guide-background{margin-top:28px;border-top:1px solid var(--line);padding-top:20px}.product-free{margin-top:20px}.product-free p{font-size:16px;line-height:1.6;color:var(--muted)}
+.guide-background p:not(.apa-reference){font-size:15px;line-height:1.6;color:var(--muted)}
+.guide-related .editorial-link{margin-right:18px}
+.guide-background h2{font-size:1.15rem}.guide-background .apa-reference{font-size:14px;overflow-wrap:anywhere}
+.product-sample blockquote{margin:0 0 1em;padding:4px 0 4px 18px;border-left:3px solid var(--rr-brand-red)}
+.product-sample blockquote p{color:var(--text)}
+.price-line strong{font-size:1.4rem;color:var(--text)}.price-line span,.format-line,.purchase-note{color:var(--muted)}
+.launch-status{font-size:16px;color:var(--text)}
+.launch-card{margin:28px 0;border-block:1px solid var(--line);padding-block:20px;max-width:760px}.launch-card h2{margin:6px 0 10px}.launch-card p{color:var(--muted);font-size:16px;line-height:1.6}
+.newsletter-invite{margin-top:12px}
+.newsletter-sample h2{margin:6px 0 12px}
+.not-found-links{margin:0 0 20px}.not-found-links a{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:640px){
+  .walk-log thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+  .walk-log,.walk-log tbody,.walk-log tr,.walk-log th,.walk-log td{display:block;width:100%}
+  .walk-log tr{border:1px solid var(--border);margin-bottom:12px}
+  .walk-log th,.walk-log td{border:0;border-bottom:1px solid var(--line)}
+  .walk-log [data-label]::before{content:attr(data-label);display:block;font-size:13px;font-weight:700;color:var(--text);margin-bottom:2px}
+}
+@media print{
+  .guide-page,.first-three-rucks{max-width:none;margin:0!important;padding:0!important}
+  .first-three-rucks .content-panel{padding:0!important;margin:0 0 2px!important;border:0!important}
+  .first-three-rucks .page-lead{font-size:10.5pt}
+  .first-three-rucks .guide-actions,.first-three-rucks .guide-next,.first-three-rucks .guide-background{display:none!important}
+  @page{size:A4;margin:12mm 14mm}
+  .first-three-rucks p,.first-three-rucks li,.first-three-rucks .page-lead{font-size:9.5pt;line-height:1.32;color:#111;margin-bottom:.45em}
+  .first-three-rucks strong,.first-three-rucks .eyebrow{color:#111}
+  .first-three-rucks h1{font-size:18pt;color:#111;margin:2px 0 4px}.first-three-rucks h2{font-size:11.5pt;color:#111;margin:6px 0 3px}.first-three-rucks .step-number{color:#111}
+  .first-three-rucks .guide-options{margin-bottom:.3em}.first-three-rucks .guide-options li{margin-bottom:.15em}
+  .walk-log{font-size:8.5pt;line-height:1.3}.walk-log th,.walk-log td{border:1px solid #555;color:#111;background:#fff;padding:4px 6px}.walk-log thead th{color:#111;background:#fff}.walk-log .log-blank{min-height:2.6em}
+  .guide-log{break-inside:avoid}
+  .product-page .purchase-panel .button{display:none}
+}
+.launch-feature .button{margin-bottom:6px}.launch-feature .button+p{margin-top:16px}

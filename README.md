@@ -25,6 +25,8 @@ Generated `dist/` is ignored by Git. Build locally or let CI/Vercel build from s
 - `src/data/guides.mjs`: searchable catalogues of workouts, exercises, articles, route templates, field-note exercises, published first-person reports, crew guides and organiser-linked events.
 - `src/data/event-route-editorial.mjs`: organiser-linked event dates, published route profiles and article source notes.
 - `src/lib/landing.mjs`: home, Learn, Lead, illustrated resource navigation and publication guide.
+- `src/data/launch.mjs`: launch switches (`hidden`, `preview`, `live`) and approved provider links for the newsletter and organiser kit. Invalid live settings fail the build.
+- `src/lib/launch-pages.mjs`: *The First Three Rucks*, the organiser kit page and the newsletter page.
 - `src/lib/legal.mjs`: legal documents, local choice export and privacy contact pathways.
 - `src/lib/progression.mjs`: deadline-based training blocks and assessment-specific preparation.
 - `src/lib/resource-pages.mjs`: collection rendering, pace and assessment calculations, training-week planning, checklists and local exports.
@@ -59,3 +61,7 @@ The Testing Library retains early edits to prerendered search, select and compar
 The event directory also filters by inclusive published start-date ranges and known/unknown dates. The local GPX track preview supports bounded pan and zoom using native buttons or mouse dragging; no map tiles or external requests are used. Geographical route profiles remain linked to their source maps.
 
 International event entries distinguish organiser-confirmed dates from conflicting calendars. The detailed NSW activity disclosures separate published procedures from independent preparation. Flag artwork is locally bundled from flag-icons v7.5.0 under its MIT license. Any imported historical event photograph retains its source and date; no remote image is required at runtime.
+
+## Public launch
+
+The free guide, organiser kit page and newsletter page are switched in `src/data/launch.mjs`. Both offerings ship `hidden`, so they're unlinked, noindexed and left out of the sitemap. A `live` offering needs an exact allowlisted HTTPS provider link and its consumer details. The site has no checkout, signup form, subscriber store or order data. Paid files stay owner-held, and the build fails if document or archive files appear in `dist/`. Every host except `ruckingrevolution.org` gets `X-Robots-Tag: noindex`. Legacy v1 URLs are decided in `docs/launch/legacy-url-decisions.csv` and generated into `vercel.json`. See [docs/launch](docs/launch/README.md) for the owner guide, checklist and decision register.
