@@ -1,0 +1,266 @@
+// Low-poly rucker avatar with procedural walk / sprint / bonk / carry / burpee
+// / foot-care animations.
+import * as THREE from 'three';
+import { TEAM_COLORS } from '../shared/constants';
+import { nameTagTexture, radialTexture } from './textures';
+
+const SKINS = ['#f1c7a3', '#e0ac85', '#c68b62', '#9c6644', '#7a4b2f', '#f6d6bd'];
+const PANTS = ['#3a3f2f', '#2d3540', '#4a3d2c', '#33302d'];
+const RUCK_COLORS = ['#6b6a3c', '#7d6a4b', '#3b3f34', '#1f2224'];
+
+const matCache = new Map<string, THREE.MeshLambertMaterial>();
+function mat(color: string): THREE.MeshLambertMaterial {
+  let m = matCache.get(color);
+  if (!m) {
+    m = new THREE.MeshLambertMaterial({ color, flatShading: true });
+    matCache.set(color, m);
+  }
+  return m;
+}
+
+let shadowTex: THREE.Texture | null = null;
+
+function box(w: number, h: number, d: number, color: string, y = 0, x = 0, z = 0): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  return m;
+}
+
+export type Pose = 'run' | 'bonk' | 'carry' | 'carried' | 'fix' | 'burpee';
+
+export class RuckerView {
+  readonly root = new THREE.Group();
+  private body = new THREE.Group();
+  private torso = new THREE.Group();
+  private head: THREE.Mesh;
+  private armL = new THREE.Group();
+  private armR = new THREE.Group();
+  private foreL = new THREE.Group();
+  private foreR = new THREE.Group();
+  private legL = new THREE.Group();
+  private legR = new THREE.Group();
+  private shinL = new THREE.Group();
+  private shinR = new THREE.Group();
+  readonly ruck: THREE.Group;
+  readonly flagMount = new THREE.Group();
+  private tag: THREE.Sprite | null = null;
+  private shadow: THREE.Mesh;
+  private phase = Math.random() * 10;
+  private sprintGlow: THREE.Mesh;
+  pose: Pose = 'run';
+  private poseT = 0;
+
+  constructor(
+    public name: string,
+    public team: number,
+    skin: number,
+    packLb: number,
+    showTag: boolean,
+    tagSub: string,
+  ) {
+    const shirt = TEAM_COLORS[team] ?? TEAM_COLORS[0];
+    const shirtDark = team === 1 ? '#1c4f93' : '#8f1e16';
+    const skinC = SKINS[skin % SKINS.length];
+    const pants = PANTS[skin % PANTS.length];
+    this.root.add(this.body);
+    // legs
+    for (const [leg, shin, x] of [
+      [this.legL, this.shinL, -0.11],
+      [this.legR, this.shinR, 0.11],
+    ] as const) {
+      leg.position.set(x, 0.92, 0);
+      leg.add(box(0.15, 0.44, 0.17, pants, -0.22));
+      shin.position.set(0, -0.44, 0);
+      shin.add(box(0.13, 0.42, 0.14, pants, -0.21));
+      shin.add(box(0.15, 0.1, 0.3, '#1d1d1b', -0.44, 0, 0.05));
+      leg.add(shin);
+      this.body.add(leg);
+    }
+    this.body.add(box(0.38, 0.2, 0.25, pants, 0.98));
+    // torso group pivots at hips so it can lean
+    this.torso.position.set(0, 1.02, 0);
+    this.body.add(this.torso);
+    this.torso.add(box(0.46, 0.56, 0.28, shirt, 0.3));
+    this.torso.add(box(0.47, 0.1, 0.29, shirtDark, 0.04));
+    this.head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 1), mat(skinC));
+    this.head.position.set(0, 0.76, 0.02);
+    this.head.castShadow = true;
+    this.torso.add(this.head);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(shirtDark));
+    cap.position.set(0, 0.79, 0.02);
+    this.torso.add(cap);
+    this.torso.add(box(0.3, 0.03, 0.14, shirtDark, 0.79, 0, 0.16));
+    // ruck sized by weight
+    const rh = 0.46 + packLb * 0.004;
+    const rd = 0.2 + packLb * 0.0026;
+    this.ruck = new THREE.Group();
+    const ruckColor = RUCK_COLORS[packLb >= 40 ? 3 : packLb >= 28 ? 2 : packLb >= 18 ? 1 : 0];
+    this.ruck.add(box(0.44, rh, rd, ruckColor, 0, 0, 0));
+    this.ruck.add(box(0.46, 0.08, rd + 0.02, '#2b2b26', rh / 2 - 0.02, 0, 0));
+    this.ruck.add(box(0.36, rh * 0.42, 0.06, ruckColor, -rh * 0.12, 0, -rd / 2 - 0.03));
+    const patch = box(0.13, 0.13, 0.02, '#b3241c', rh * 0.18, 0, -rd / 2 - 0.065);
+    this.ruck.add(patch);
+    this.ruck.position.set(0, 0.36, -0.14 - rd / 2);
+    this.torso.add(this.ruck);
+    // straps
+    for (const x of [-0.14, 0.14]) this.torso.add(box(0.06, 0.5, 0.3, '#262622', 0.32, x, 0.005));
+    this.flagMount.position.set(0.16, rh / 2 + 0.05, 0);
+    this.ruck.add(this.flagMount);
+    // arms
+    for (const [arm, fore, x] of [
+      [this.armL, this.foreL, -0.3],
+      [this.armR, this.foreR, 0.3],
+    ] as const) {
+      arm.position.set(x, 0.52, 0);
+      arm.add(box(0.12, 0.3, 0.13, shirt, -0.14));
+      fore.position.set(0, -0.29, 0);
+      fore.add(box(0.11, 0.27, 0.11, skinC, -0.13));
+      arm.add(fore);
+      this.torso.add(arm);
+    }
+    if (!shadowTex) shadowTex = radialTexture('rgba(0,0,0,0.5)', 'rgba(0,0,0,0)');
+    this.shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.4, 1.4),
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
+    );
+    this.shadow.rotation.x = -Math.PI / 2;
+    this.shadow.position.y = 0.04;
+    this.shadow.renderOrder = 3;
+    this.root.add(this.shadow);
+    this.sprintGlow = new THREE.Mesh(
+      new THREE.RingGeometry(0.55, 0.75, 24),
+      new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    this.sprintGlow.rotation.x = -Math.PI / 2;
+    this.sprintGlow.position.y = 0.06;
+    this.root.add(this.sprintGlow);
+    if (showTag) this.setTag(name, tagSub);
+  }
+
+  setTag(name: string, sub: string) {
+    if (this.tag) {
+      this.root.remove(this.tag);
+      (this.tag.material as THREE.SpriteMaterial).map?.dispose();
+    }
+    const { tex, aspect } = nameTagTexture(name, TEAM_COLORS[this.team] ?? '#fff', sub);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true }));
+    const h = 0.62;
+    sp.scale.set(h * aspect, h, 1);
+    sp.position.y = 2.55;
+    sp.renderOrder = 10;
+    this.tag = sp;
+    this.root.add(sp);
+  }
+
+  setGlow(color: string | null, opacity: number) {
+    const m = this.sprintGlow.material as THREE.MeshBasicMaterial;
+    if (color) m.color.set(color);
+    m.opacity = opacity;
+  }
+
+  /** Advance animation. speed in u/s; sprint boolean; dt seconds. */
+  animate(dt: number, speed: number, sprint: boolean, pose: Pose, groundTilt: number) {
+    if (pose !== this.pose) {
+      this.pose = pose;
+      this.poseT = 0;
+    }
+    this.poseT += dt;
+    const sp = Math.min(speed, 11);
+    this.phase += dt * (sp * 1.35 + (sp > 0.3 ? 2 : 0));
+    const s = Math.sin(this.phase);
+    const c = Math.cos(this.phase);
+    let amp = Math.min(1, sp / 6) * (sprint ? 1.05 : 0.7);
+    let lean = 0.1 + (sprint ? 0.2 : 0.04) + groundTilt * 0.3;
+    let bob = Math.abs(s) * 0.06 * Math.min(1, sp / 4);
+    let bodyY = 0;
+    let armsUp = 0;
+    let kneel = 0;
+    let headDown = 0;
+    this.body.rotation.set(0, 0, 0);
+    switch (pose) {
+      case 'bonk':
+        amp *= 0.5;
+        lean = 0.55;
+        headDown = 0.5;
+        break;
+      case 'carry':
+        amp *= 0.75;
+        lean = 0.32;
+        armsUp = 1;
+        break;
+      case 'carried':
+        amp = 0;
+        bob = 0;
+        lean = 0;
+        break;
+      case 'fix': {
+        amp = 0;
+        kneel = 1;
+        lean = 0.55;
+        headDown = 0.6;
+        break;
+      }
+      case 'burpee': {
+        amp = 0;
+        const k = (this.poseT * 1.2) % 1;
+        // squat -> plank -> squat -> jump
+        if (k < 0.25) bodyY = -0.45 * (k / 0.25);
+        else if (k < 0.5) {
+          bodyY = -0.55;
+          lean = 1.35;
+        } else if (k < 0.75) bodyY = -0.45 * (1 - (k - 0.5) / 0.25);
+        else bodyY = Math.sin(((k - 0.75) / 0.25) * Math.PI) * 0.35;
+        if (k > 0.25 && k < 0.5) armsUp = -0.6;
+        if (k > 0.75) armsUp = 1;
+        break;
+      }
+    }
+    this.legL.rotation.x = s * amp * 0.9;
+    this.legR.rotation.x = -s * amp * 0.9;
+    this.shinL.rotation.x = -Math.max(0, c) * amp * 1.1 - kneel * 1.5;
+    this.shinR.rotation.x = -Math.max(0, -c) * amp * 1.1;
+    if (kneel) {
+      this.legL.rotation.x = -1.4;
+      this.legR.rotation.x = 0.2;
+      this.shinR.rotation.x = -1.6;
+      bodyY = -0.42;
+    }
+    if (pose === 'carried') {
+      this.legL.rotation.x = 0.2;
+      this.legR.rotation.x = -0.1;
+    }
+    this.torso.rotation.x = lean;
+    this.head.rotation.x = headDown;
+    const armSwing = amp * 0.85;
+    if (armsUp > 0) {
+      this.armL.rotation.x = -2.6 * armsUp;
+      this.armR.rotation.x = -2.6 * armsUp;
+      this.foreL.rotation.x = -0.6;
+      this.foreR.rotation.x = -0.6;
+    } else if (armsUp < 0) {
+      this.armL.rotation.x = -1.6;
+      this.armR.rotation.x = -1.6;
+      this.foreL.rotation.x = 0;
+      this.foreR.rotation.x = 0;
+    } else if (kneel) {
+      this.armL.rotation.x = -0.9;
+      this.armR.rotation.x = -0.6;
+      this.foreL.rotation.x = -0.5;
+      this.foreR.rotation.x = -0.7;
+    } else {
+      this.armL.rotation.x = -s * armSwing;
+      this.armR.rotation.x = s * armSwing;
+      this.foreL.rotation.x = -0.5 - Math.max(0, -s) * armSwing * 0.6;
+      this.foreR.rotation.x = -0.5 - Math.max(0, s) * armSwing * 0.6;
+    }
+    if (pose === 'bonk') {
+      this.armL.rotation.x = 0.15;
+      this.armR.rotation.x = 0.1;
+      this.foreL.rotation.x = -0.1;
+      this.foreR.rotation.x = -0.1;
+    }
+    this.body.position.y = bob + bodyY;
+    this.shadow.visible = pose !== 'carried';
+  }
+}

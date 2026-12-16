@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <title>Ruck Rush · a Rucking Revolution game</title>
+    <meta name="description" content="Ruck Rush: a free 3D rucking game for phone and desktop. Pick your pack weight, manage stamina, water and blisters, carry the flag and score pound-miles solo or with friends." />
+    <meta name="theme-color" content="#0a1115" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Ruck Rush" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Rucking Revolution" />
+    <meta property="og:title" content="Ruck Rush · Think you can carry more?" />
+    <meta property="og:description" content="Free 3D rucking game. Pick your pack, cover ground, never drop the flag. Play solo or send friends a link." />
+    <meta property="og:image" content="/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="preload" href="/fonts/barlow-condensed-900-italic.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin />
+  </head>
+  <body>
+    <canvas id="game" aria-label="Ruck Rush 3D view"></canvas>
+    <div id="hud" class="hidden" aria-live="off"></div>
+    <div id="touch"></div>
+    <div id="ui"></div>
+    <div id="loading" class="loading" role="status">
+      <img src="/brand-mark.webp" alt="" width="84" height="84" />
+      <div>PACKING THE RUCK…</div>
+    </div>
+    <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;color:#fff;font-family:sans-serif">Ruck Rush needs JavaScript to run.</p></noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
