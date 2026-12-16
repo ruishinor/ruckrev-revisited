@@ -1,0 +1,34 @@
+{
+  "name": "ruck-rush",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "RUCK RUSH: a 3D multiplayer rucking game by Rucking Revolution",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4174",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "server": "tsx server/index.ts",
+    "calibrate": "tsx scripts/calibrate.ts"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@vercel/blob": "2.9.0",
+    "peerjs": "1.5.5",
+    "three": "0.187.0",
+    "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/three": "0.187.0",
+    "@types/ws": "^8.5.13",
+    "tsx": "4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}
