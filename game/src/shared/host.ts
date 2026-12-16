@@ -311,7 +311,7 @@ export class Host {
     if (!m.hello) return;
     switch (msg.t) {
       case 'set':
-        if (msg.name !== undefined) m.name = cleanName(msg.name);
+        if (msg.name !== undefined) m.name = this.uniqueName(m, cleanName(msg.name));
         if (msg.w !== undefined) m.w = clamp(Math.round(Number(msg.w) || 0), 0, 3);
         if (msg.unit === 'lb' || msg.unit === 'kg') m.unit = msg.unit;
         if (msg.ready !== undefined) m.ready = !!msg.ready;
@@ -339,6 +339,17 @@ export class Host {
     }
   }
 
+  /** Two players called "Rucker" become "Rucker" and "Rucker 2". */
+  private uniqueName(m: Member, name: string): string {
+    const taken = new Set([...this.members.values()].filter((o) => o !== m && o.hello).map((o) => o.name.toLowerCase()));
+    if (!taken.has(name.toLowerCase())) return name;
+    for (let i = 2; i < 20; i++) {
+      const candidate = `${name.slice(0, 13)} ${i}`;
+      if (!taken.has(candidate.toLowerCase())) return candidate;
+    }
+    return name;
+  }
+
   private onHello(m: Member, msg: Extract<ClientMsg, { t: 'hello' }>) {
     if (msg.v !== PROTOCOL_VERSION) {
       m.conn.send({ t: 'err', code: 'version', msg: 'Game version mismatch. Refresh the page to update.' });
@@ -346,7 +357,7 @@ export class Host {
       return;
     }
     m.hello = true;
-    m.name = cleanName(msg.name);
+    m.name = this.uniqueName(m, cleanName(msg.name));
     m.w = clamp(Math.round(Number(msg.w) || 0), 0, 3);
     m.unit = msg.unit === 'kg' ? 'kg' : 'lb';
     m.sid = String(msg.sid || '').slice(0, 40);

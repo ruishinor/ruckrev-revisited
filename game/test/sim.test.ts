@@ -182,3 +182,18 @@ describe('host match', () => {
     expect(pb.carriedBy).toBe(-1);
   });
 });
+
+describe('lobby names', () => {
+  it('numbers duplicate callsigns', () => {
+    const h = new Host({ room: 'NAMES' });
+    const got: Record<string, string> = {};
+    for (const id of ['a', 'b', 'c']) {
+      h.attach({ id, send: () => undefined, close: () => undefined });
+      h.handle(id, { t: 'hello', v: 1, name: 'Rucker', w: 1, unit: 'lb', sid: id });
+    }
+    for (const p of h.lobbyPlayers()) got[p.id] = p.name;
+    expect(got).toEqual({ a: 'Rucker', b: 'Rucker 2', c: 'Rucker 3' });
+    h.handle('c', { t: 'set', name: 'rucker' });
+    expect(h.lobbyPlayers().find((p) => p.id === 'c')!.name).toBe('rucker 3');
+  });
+});
