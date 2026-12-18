@@ -24,7 +24,9 @@ export class GameRenderer {
   quality: Quality;
   camYaw = 0;
   camPitch = 0.32;
-  camDist = 8.6;
+  camDist = 6.4;
+  /** Dev-only camera override for screenshots, in metres relative to the followed runner. */
+  debugCam: { fwd: number; side: number; up: number; lookUp: number; lookFwd: number } | null = null;
   private manualT = 0;
   private shakeT = 0;
   private shakeAmp = 0;
@@ -58,6 +60,11 @@ export class GameRenderer {
     this.scene.background = FOG_COLOR.clone();
     const hemi = new THREE.HemisphereLight('#cfe3ff', '#6b5a3a', 1.35);
     this.scene.add(hemi);
+    // soft sky fill from opposite the low sun, so the shaded side of the ruckers (the side
+    // the chase camera sees when they run into the sun) keeps its colour instead of going black
+    const fill = new THREE.DirectionalLight('#b9cbe6', 0.85);
+    fill.position.set(-SUN_DIR.x, 0.55, -SUN_DIR.z);
+    this.scene.add(fill);
     this.sun = new THREE.DirectionalLight('#ffe0b5', 2.6);
     this.sun.position.copy(SUN_DIR).multiplyScalar(80);
     if (quality === 'high') {
@@ -129,15 +136,15 @@ export class GameRenderer {
       const rate = 1.6 * clamp(speed / 6, 0.2, 1.4) * (this.alignBoost > 0 ? 5 : 1);
       this.camYaw += angleDelta(this.camYaw, heading) * Math.min(1, dt * rate);
     }
-    if (this.manualT <= 0) this.camPitch += (0.32 - this.camPitch) * Math.min(1, dt * 0.8);
+    if (this.manualT <= 0) this.camPitch += (0.3 - this.camPitch) * Math.min(1, dt * 0.8);
     const dist = this.camDist + (sprinting ? 0.8 : 0) + boost * 0.6;
     const cx = target.x - Math.sin(this.camYaw) * Math.cos(this.camPitch) * dist;
     const cz = target.z - Math.cos(this.camYaw) * Math.cos(this.camPitch) * dist;
-    let cy = target.y + 1.6 + Math.sin(this.camPitch) * dist;
+    let cy = target.y + 1.5 + Math.sin(this.camPitch) * dist;
     const ground = this.world.heightAt(cx, cz) + 1.1;
     if (cy < ground) cy = ground;
     const want = new THREE.Vector3(cx, cy, cz);
-    const look = new THREE.Vector3(target.x + Math.sin(this.camYaw) * 2.5, target.y + 1.45, target.z + Math.cos(this.camYaw) * 2.5);
+    const look = new THREE.Vector3(target.x + Math.sin(this.camYaw) * 3, target.y + 1.35, target.z + Math.cos(this.camYaw) * 3);
     if (!this.initialized) {
       this.camPos.copy(want);
       this.lookPos.copy(look);
@@ -147,6 +154,15 @@ export class GameRenderer {
       this.lookPos.lerp(look, Math.min(1, dt * 12));
     }
     this.camera.position.copy(this.camPos);
+    if (this.debugCam) {
+      const d = this.debugCam;
+      const fx = Math.sin(heading);
+      const fz = Math.cos(heading);
+      // the runner's right is (-cos h, +sin h)
+      this.camPos.set(target.x + fx * d.fwd - fz * d.side, target.y + d.up, target.z + fz * d.fwd + fx * d.side);
+      this.lookPos.set(target.x + fx * d.lookFwd, target.y + d.lookUp, target.z + fz * d.lookFwd);
+      this.camera.position.copy(this.camPos);
+    }
     if (this.shakeT > 0) {
       this.shakeT -= dt;
       const a = this.shakeAmp * Math.max(0, this.shakeT) * 2.2;

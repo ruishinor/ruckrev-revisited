@@ -23,6 +23,9 @@
     "ws": "8.23.2"
   },
   "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
     "@types/node": "^22.10.0",
     "@types/three": "0.187.0",
     "@types/ws": "^8.5.13",

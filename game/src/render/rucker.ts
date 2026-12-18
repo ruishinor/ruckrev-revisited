@@ -1,7 +1,12 @@
-// Low-poly rucker avatar with procedural walk / sprint / bonk / carry / burpee
-// / foot-care animations.
+// A rucker in the world. Shows the detailed Blender-built character (game/art) once its
+// model has loaded, and the original low-poly figure until then (or with ?lite=1).
+// Both animate walk / run / sprint / bonk / carry / burpee / foot-care procedurally.
 import * as THREE from 'three';
 import { TEAM_COLORS } from '../shared/constants';
+import { angleDelta } from '../shared/math';
+import { loadModel, modelNow, riderId } from './assets';
+import { HumanBody } from './human/humanBody';
+import type { MotionPose } from './human/motion';
 import { nameTagTexture, radialTexture } from './textures';
 
 const SKINS = ['#f1c7a3', '#e0ac85', '#c68b62', '#9c6644', '#7a4b2f', '#f6d6bd'];
@@ -27,11 +32,170 @@ function box(w: number, h: number, d: number, color: string, y = 0, x = 0, z = 0
   return m;
 }
 
-export type Pose = 'run' | 'bonk' | 'carry' | 'carried' | 'fix' | 'burpee';
+export type Pose = MotionPose;
 
+/** Animation inputs beyond speed and pose; only the detailed body uses them. */
+export interface MotionExtras {
+  /** 0 fresh .. 1 empty tank */
+  fatigue?: number;
+  /** 0..1 blister severity */
+  limp?: number;
+}
+
+/**
+ * One rucker: body (detailed or low-poly), name tag, ground shadow and sprint ring.
+ * The API is the same whichever body is showing.
+ */
 export class RuckerView {
   readonly root = new THREE.Group();
-  private body = new THREE.Group();
+  /** Parent for the team flag; it moves with the ruck of whichever body is showing. */
+  readonly flagMount = new THREE.Group();
+  pose: Pose = 'run';
+  /** Foot strikes of the detailed body: footstep sounds and dust in step with the feet. */
+  onStep: ((foot: 0 | 1, strength: number) => void) | null = null;
+  private box: BoxBody | null = null;
+  private human: HumanBody | null = null;
+  private tag: THREE.Sprite | null = null;
+  private shadow: THREE.Mesh;
+  private sprintGlow: THREE.Mesh;
+  private load: number;
+  private lastHeading = Number.NaN;
+  private turn = 0;
+  private disposed = false;
+
+  constructor(
+    public name: string,
+    public team: number,
+    readonly skin: number,
+    readonly packLb: number,
+    showTag: boolean,
+    tagSub: string,
+  ) {
+    this.load = Math.min(1, packLb / 45);
+    if (!shadowTex) shadowTex = radialTexture('rgba(0,0,0,0.5)', 'rgba(0,0,0,0)');
+    this.shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.4, 1.4),
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
+    );
+    this.shadow.rotation.x = -Math.PI / 2;
+    this.shadow.position.y = 0.04;
+    this.shadow.renderOrder = 3;
+    this.root.add(this.shadow);
+    this.sprintGlow = new THREE.Mesh(
+      new THREE.RingGeometry(0.55, 0.75, 24),
+      new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    this.sprintGlow.rotation.x = -Math.PI / 2;
+    this.sprintGlow.position.y = 0.06;
+    this.root.add(this.sprintGlow);
+    const id = riderId(skin);
+    if (!this.useHuman(id)) {
+      this.box = new BoxBody(team, skin, packLb);
+      this.root.add(this.box.body);
+      this.mountFlag(this.box.flagSocket, false);
+      void Promise.all([loadModel(id), loadModel('gear')]).then(() => {
+        if (!this.disposed) this.useHuman(id);
+      });
+    }
+    if (showTag) this.setTag(name, tagSub);
+  }
+
+  /** True once the detailed model is showing. */
+  get detailed(): boolean {
+    return this.human !== null;
+  }
+
+  private useHuman(id: string): boolean {
+    if (!modelNow(id) || !modelNow('gear')) return false;
+    const h = HumanBody.create(id, this.team, this.packLb);
+    if (!h) return false;
+    if (this.box) {
+      this.root.remove(this.box.body);
+      this.box.dispose();
+      this.box = null;
+    }
+    this.human = h;
+    this.root.add(h.model);
+    h.motion.onStep = (foot, strength) => this.onStep?.(foot, strength);
+    this.mountFlag(h.flagSocket, true);
+    return true;
+  }
+
+  private mountFlag(socket: THREE.Object3D, trailing: boolean) {
+    socket.add(this.flagMount);
+    this.flagMount.position.set(0, 0, 0);
+    // detailed ruck: the cloth streams back at 45°, so the chase camera still sees it face-on enough
+    this.flagMount.rotation.set(0, trailing ? Math.PI / 4 : 0, 0);
+  }
+
+  setTag(name: string, sub: string) {
+    if (this.tag) {
+      this.root.remove(this.tag);
+      (this.tag.material as THREE.SpriteMaterial).map?.dispose();
+    }
+    const { tex, aspect } = nameTagTexture(name, TEAM_COLORS[this.team] ?? '#fff', sub);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true }));
+    const h = 0.62;
+    sp.scale.set(h * aspect, h, 1);
+    sp.position.y = 2.55;
+    sp.renderOrder = 10;
+    this.tag = sp;
+    this.root.add(sp);
+  }
+
+  setGlow(color: string | null, opacity: number) {
+    const m = this.sprintGlow.material as THREE.MeshBasicMaterial;
+    if (color) m.color.set(color);
+    m.opacity = opacity;
+  }
+
+  /** Hand-to-mouth sip, layered over whatever the body is doing (detailed body only). */
+  drink() {
+    this.human?.motion.drink();
+  }
+
+  /**
+   * Advance animation. Call after placing root (position, and heading in rotation.y).
+   * speed in world units per second; grade is rise over run along the heading.
+   */
+  animate(dt: number, speed: number, sprint: boolean, pose: Pose, grade: number, extra?: MotionExtras) {
+    this.pose = pose;
+    if (pose === 'carried') this.lastHeading = Number.NaN;
+    else if (dt > 0) {
+      const h = this.root.rotation.y;
+      const d = Number.isNaN(this.lastHeading) ? 0 : angleDelta(this.lastHeading, h);
+      const rate = Math.max(-4, Math.min(4, d / dt));
+      this.turn += (rate - this.turn) * Math.min(1, dt * 8);
+      this.lastHeading = h;
+    }
+    if (this.human) {
+      this.human.update({ dt, speed, sprint, pose, grade, load: this.load, fatigue: extra?.fatigue ?? 0, limp: extra?.limp ?? 0, turn: this.turn });
+    } else this.box?.animate(dt, speed, sprint, pose, grade);
+    this.shadow.visible = pose !== 'carried';
+  }
+
+  /** Put a carried teammate across this rucker's shoulders. Call after this view's animate(). */
+  placeRider(rider: RuckerView, dt: number) {
+    if (this.human && rider.human) this.human.placeRider(rider.human, this.root, rider.root);
+    else {
+      const h = this.root.rotation.y;
+      const p = this.root.position;
+      rider.root.position.set(p.x + Math.cos(h) * 0.95, p.y + 1.62, p.z - Math.sin(h) * 0.95);
+      rider.root.rotation.set(0, h, Math.PI / 2);
+    }
+    rider.animate(dt, 0, false, 'carried', 0);
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.box?.dispose();
+    (this.tag?.material as THREE.SpriteMaterial | undefined)?.map?.dispose();
+  }
+}
+
+/** The original low-poly figure: shown until the detailed model loads, or with ?lite=1. */
+class BoxBody {
+  readonly body = new THREE.Group();
   private torso = new THREE.Group();
   private head: THREE.Mesh;
   private armL = new THREE.Group();
@@ -43,27 +207,17 @@ export class RuckerView {
   private shinL = new THREE.Group();
   private shinR = new THREE.Group();
   readonly ruck: THREE.Group;
-  readonly flagMount = new THREE.Group();
-  private tag: THREE.Sprite | null = null;
-  private shadow: THREE.Mesh;
+  /** Flag pole socket on top of the ruck. */
+  readonly flagSocket = new THREE.Group();
   private phase = Math.random() * 10;
-  private sprintGlow: THREE.Mesh;
   pose: Pose = 'run';
   private poseT = 0;
 
-  constructor(
-    public name: string,
-    public team: number,
-    skin: number,
-    packLb: number,
-    showTag: boolean,
-    tagSub: string,
-  ) {
+  constructor(team: number, skin: number, packLb: number) {
     const shirt = TEAM_COLORS[team] ?? TEAM_COLORS[0];
     const shirtDark = team === 1 ? '#1c4f93' : '#8f1e16';
     const skinC = SKINS[skin % SKINS.length];
     const pants = PANTS[skin % PANTS.length];
-    this.root.add(this.body);
     // legs
     for (const [leg, shin, x] of [
       [this.legL, this.shinL, -0.11],
@@ -105,8 +259,8 @@ export class RuckerView {
     this.torso.add(this.ruck);
     // straps
     for (const x of [-0.14, 0.14]) this.torso.add(box(0.06, 0.5, 0.3, '#262622', 0.32, x, 0.005));
-    this.flagMount.position.set(0.16, rh / 2 + 0.05, 0);
-    this.ruck.add(this.flagMount);
+    this.flagSocket.position.set(0.16, rh / 2 + 0.05, 0);
+    this.ruck.add(this.flagSocket);
     // arms
     for (const [arm, fore, x] of [
       [this.armL, this.foreL, -0.3],
@@ -119,52 +273,12 @@ export class RuckerView {
       arm.add(fore);
       this.torso.add(arm);
     }
-    if (!shadowTex) shadowTex = radialTexture('rgba(0,0,0,0.5)', 'rgba(0,0,0,0)');
-    this.shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.4, 1.4),
-      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
-    );
-    this.shadow.rotation.x = -Math.PI / 2;
-    this.shadow.position.y = 0.04;
-    this.shadow.renderOrder = 3;
-    this.root.add(this.shadow);
-    this.sprintGlow = new THREE.Mesh(
-      new THREE.RingGeometry(0.55, 0.75, 24),
-      new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),
-    );
-    this.sprintGlow.rotation.x = -Math.PI / 2;
-    this.sprintGlow.position.y = 0.06;
-    this.root.add(this.sprintGlow);
-    if (showTag) this.setTag(name, tagSub);
-  }
-
-  setTag(name: string, sub: string) {
-    if (this.tag) {
-      this.root.remove(this.tag);
-      (this.tag.material as THREE.SpriteMaterial).map?.dispose();
-    }
-    const { tex, aspect } = nameTagTexture(name, TEAM_COLORS[this.team] ?? '#fff', sub);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true }));
-    const h = 0.62;
-    sp.scale.set(h * aspect, h, 1);
-    sp.position.y = 2.55;
-    sp.renderOrder = 10;
-    this.tag = sp;
-    this.root.add(sp);
-  }
-
-  setGlow(color: string | null, opacity: number) {
-    const m = this.sprintGlow.material as THREE.MeshBasicMaterial;
-    if (color) m.color.set(color);
-    m.opacity = opacity;
   }
 
   /** Advance animation. speed in u/s; sprint boolean; dt seconds. */
   animate(dt: number, speed: number, sprint: boolean, pose: Pose, groundTilt: number) {
-    if (pose !== this.pose) {
-      this.pose = pose;
-      this.poseT = 0;
-    }
+    this.poseT = pose === this.pose ? this.poseT : 0;
+    this.pose = pose;
     this.poseT += dt;
     const sp = Math.min(speed, 11);
     this.phase += dt * (sp * 1.35 + (sp > 0.3 ? 2 : 0));
@@ -261,6 +375,12 @@ export class RuckerView {
       this.foreR.rotation.x = -0.1;
     }
     this.body.position.y = bob + bodyY;
-    this.shadow.visible = pose !== 'carried';
+  }
+
+  dispose() {
+    this.body.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) m.geometry.dispose();
+    });
   }
 }

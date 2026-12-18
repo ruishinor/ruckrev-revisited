@@ -89,6 +89,9 @@ export const FLAG_SAVE_BONUS = 1.5; // * pack lb
 export const FLAG_DOWN_PENALTY = 0.8; // * pack lb
 export const CADRE_BONUS = 2; // * pack lb
 
+/** Number of rucker character variants (public/models/ruckers/r1..r8); `skin` indexes them. */
+export const RUCKER_VARIANTS = 8;
+
 export const TEAM_COLORS = ['#e23b2e', '#2f7fe0'] as const;
 export const TEAM_NAMES = ['RED', 'BLUE'] as const;
 

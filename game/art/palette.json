@@ -1,0 +1,59 @@
+{
+  "$comment": "Single source of colour truth for Blender scripts, the renderer and art:check. Names are referenced by STYLE.md. sRGB hex.",
+  "colors": {
+    "team_red": "#d8392b",
+    "team_blue": "#2b74d6",
+    "brand_red": "#e23b2e",
+    "brand_gold": "#ffd24a",
+    "hivis": "#d6f52a",
+    "reflective": "#d9dde0",
+
+    "kit_olive": "#5e5b3c",
+    "kit_ranger": "#3b3d33",
+    "kit_coyote": "#8a7656",
+    "kit_brown": "#6f6046",
+    "kit_black": "#232427",
+    "kit_sage": "#5a5f4b",
+    "webbing": "#24251f",
+    "buckle": "#121212",
+
+    "ruck_coyote": "#7b6a4c",
+    "ruck_ranger": "#454a38",
+    "ruck_black": "#26272a",
+    "ruck_multicam": "#6d6a4b",
+    "plate_iron": "#2a2b2d",
+
+    "sky_top": "#3d6fae",
+    "sky_mid": "#9fc0de",
+    "horizon": "#f0cfa4",
+    "fog": "#d9c7aa",
+    "sun": "#ffe2b8",
+
+    "grass": "#5d7a3a",
+    "grass_dry": "#8e8f4e",
+    "trail": "#9a7752",
+    "sand": "#d7c08a",
+    "mud": "#4a3826",
+    "mud_wet": "#2e2318",
+    "water": "#4f6a63",
+    "rock": "#8a8780",
+    "pine": "#2f4a2c",
+    "pine_dark": "#223822",
+    "bark": "#5a4632",
+    "birch": "#d9d2c3",
+    "canvas": "#e9e4d6",
+    "tent_red": "#c6362a",
+    "tent_white": "#efece4",
+    "metal": "#9aa0a6",
+    "wood": "#9a7450"
+  },
+  "budgets": {
+    "rucker_tris": 12000,
+    "rucker_draw_calls": 9,
+    "rucker_bones": 53,
+    "rucker_height_m": [1.55, 1.98],
+    "texture_max_px": 1024,
+    "prop_tris": 6000,
+    "glb_kb": { "rucker": 900, "gear": 500, "props": 1600 }
+  }
+}

@@ -1,0 +1,297 @@
+{
+  "$comment": "Rucker and staff variants built by art/blender/build_ruckers.py from CC0 MakeHuman assets. Colours follow STYLE.md. 'top' is always tinted to the team colour at runtime, so its texture must stay near-white.",
+  "variants": [
+    {
+      "id": "r1",
+      "sex": "male",
+      "role": "rucker",
+      "macro": {
+        "age": 0.47,
+        "muscle": 0.72,
+        "weight": 0.52,
+        "height": 0.6,
+        "proportions": 0.66,
+        "race": {
+          "caucasian": 0.9,
+          "african": 0.05,
+          "asian": 0.05
+        }
+      },
+      "skin": "young_caucasian_male",
+      "eyes": "blue",
+      "brows": "eyebrow001",
+      "hair": "short02",
+      "hairTint": "#c9a27a",
+      "top": "elvs_crude_t-shirt_male",
+      "bottom": "cortu_jeans_shorts",
+      "bottomColor": "#5e5b3c",
+      "shoes": "toigo_ankle_boots_male",
+      "cap": false
+    },
+    {
+      "id": "r2",
+      "sex": "male",
+      "role": "rucker",
+      "macro": {
+        "age": 0.44,
+        "muscle": 0.78,
+        "weight": 0.55,
+        "height": 0.66,
+        "proportions": 0.7,
+        "race": {
+          "caucasian": 0.05,
+          "african": 0.9,
+          "asian": 0.05
+        }
+      },
+      "skin": "young_african_male",
+      "eyes": "brown",
+      "brows": "eyebrow004",
+      "hair": "short04",
+      "hairTint": "#ffffff",
+      "top": "elvs_crude_t-shirt_male",
+      "bottom": "cortu_cargo_pants",
+      "bottomColor": "#3b3d33",
+      "shoes": "shoes03",
+      "cap": false
+    },
+    {
+      "id": "r3",
+      "sex": "male",
+      "role": "rucker",
+      "macro": {
+        "age": 0.62,
+        "muscle": 0.62,
+        "weight": 0.6,
+        "height": 0.48,
+        "proportions": 0.6,
+        "race": {
+          "caucasian": 0.05,
+          "african": 0.05,
+          "asian": 0.9
+        }
+      },
+      "skin": "middleage_asian_male",
+      "eyes": "brown",
+      "brows": "eyebrow002",
+      "hair": "short03",
+      "hairTint": "#ffffff",
+      "top": "elvs_crude_t-shirt_male",
+      "bottom": "cortu_jeans_shorts",
+      "bottomColor": "#8a7656",
+      "shoes": "shoes02",
+      "cap": true,
+      "capColor": "#2f3329"
+    },
+    {
+      "id": "r4",
+      "sex": "male",
+      "role": "rucker",
+      "macro": {
+        "age": 0.66,
+        "muscle": 0.66,
+        "weight": 0.66,
+        "height": 0.56,
+        "proportions": 0.58,
+        "race": {
+          "caucasian": 0.85,
+          "african": 0.1,
+          "asian": 0.05
+        }
+      },
+      "skin": "middleage_caucasian_male",
+      "eyes": "grey",
+      "brows": "eyebrow006",
+      "hair": "short01",
+      "hairTint": "#8f8f8f",
+      "top": "elvs_crude_t-shirt_male",
+      "bottom": "cortu_cargo_pants",
+      "bottomColor": "#6f6046",
+      "shoes": "toigo_ankle_boots_male",
+      "cap": true,
+      "capColor": "#6b2a22"
+    },
+    {
+      "id": "r5",
+      "sex": "female",
+      "role": "rucker",
+      "macro": {
+        "age": 0.45,
+        "muscle": 0.66,
+        "weight": 0.46,
+        "height": 0.6,
+        "proportions": 0.68,
+        "cupsize": 0.45,
+        "firmness": 0.6,
+        "race": {
+          "caucasian": 0.9,
+          "african": 0.05,
+          "asian": 0.05
+        }
+      },
+      "skin": "young_caucasian_female",
+      "eyes": "green",
+      "brows": "eyebrow009",
+      "hair": "ponytail01",
+      "hairTint": "#e0c49a",
+      "top": "joepal_crude_t-shirt_female",
+      "bottom": "toigo_wool_pants",
+      "bottomColor": "#2b2c30",
+      "shoes": "shoes05",
+      "cap": true,
+      "capColor": "#1f2a3a"
+    },
+    {
+      "id": "r6",
+      "sex": "female",
+      "role": "rucker",
+      "macro": {
+        "age": 0.46,
+        "muscle": 0.7,
+        "weight": 0.5,
+        "height": 0.56,
+        "proportions": 0.66,
+        "cupsize": 0.45,
+        "firmness": 0.6,
+        "race": {
+          "caucasian": 0.05,
+          "african": 0.9,
+          "asian": 0.05
+        }
+      },
+      "skin": "young_african_female",
+      "eyes": "brown",
+      "brows": "eyebrow010",
+      "hair": "ponytail01",
+      "hairTint": "#3b2a22",
+      "top": "joepal_crude_t-shirt_female",
+      "bottom": "cortu_jeans_shorts",
+      "bottomColor": "#5e5b3c",
+      "shoes": "shoes03",
+      "cap": false
+    },
+    {
+      "id": "r7",
+      "sex": "female",
+      "role": "rucker",
+      "macro": {
+        "age": 0.43,
+        "muscle": 0.6,
+        "weight": 0.44,
+        "height": 0.68,
+        "proportions": 0.66,
+        "cupsize": 0.4,
+        "firmness": 0.6,
+        "race": {
+          "caucasian": 0.05,
+          "african": 0.05,
+          "asian": 0.9
+        }
+      },
+      "skin": "young_asian_female",
+      "eyes": "brown",
+      "brows": "eyebrow011",
+      "hair": "bob02",
+      "hairTint": "#3a3330",
+      "top": "joepal_crude_t-shirt_female",
+      "bottom": "cortu_cargo_pants",
+      "bottomColor": "#5a5f4b",
+      "shoes": "shoes06",
+      "cap": false
+    },
+    {
+      "id": "r8",
+      "sex": "female",
+      "role": "rucker",
+      "macro": {
+        "age": 0.64,
+        "muscle": 0.62,
+        "weight": 0.56,
+        "height": 0.58,
+        "proportions": 0.6,
+        "cupsize": 0.5,
+        "firmness": 0.5,
+        "race": {
+          "caucasian": 0.85,
+          "african": 0.05,
+          "asian": 0.1
+        }
+      },
+      "skin": "middleage_caucasian_female",
+      "eyes": "bluegreen",
+      "brows": "eyebrow012",
+      "hair": "ponytail01",
+      "hairTint": "#7a5236",
+      "top": "joepal_crude_t-shirt_female",
+      "bottom": "cortu_jeans_shorts",
+      "bottomColor": "#3b3d33",
+      "shoes": "toigo_ankle_boots_male",
+      "cap": true,
+      "capColor": "#5e5b3c"
+    },
+    {
+      "id": "cadre_m",
+      "sex": "male",
+      "role": "cadre",
+      "macro": {
+        "age": 0.6,
+        "muscle": 0.8,
+        "weight": 0.58,
+        "height": 0.56,
+        "proportions": 0.62,
+        "race": {
+          "caucasian": 0.5,
+          "african": 0.45,
+          "asian": 0.05
+        }
+      },
+      "skin": "middleage_african_male",
+      "eyes": "brown",
+      "brows": "eyebrow003",
+      "hair": "short04",
+      "hairTint": "#ffffff",
+      "top": "toigo_keyhole_tank_top",
+      "topHiVis": true,
+      "under": "elvs_crude_t-shirt_male",
+      "underColor": "#2f3329",
+      "bottom": "cortu_cargo_pants",
+      "bottomColor": "#3b3d33",
+      "shoes": "shoes03",
+      "cap": true,
+      "capColor": "#1d1f1a"
+    },
+    {
+      "id": "cadre_f",
+      "sex": "female",
+      "role": "cadre",
+      "macro": {
+        "age": 0.55,
+        "muscle": 0.72,
+        "weight": 0.5,
+        "height": 0.58,
+        "proportions": 0.64,
+        "cupsize": 0.45,
+        "firmness": 0.6,
+        "race": {
+          "caucasian": 0.85,
+          "african": 0.1,
+          "asian": 0.05
+        }
+      },
+      "skin": "middleage_caucasian_female",
+      "eyes": "blue",
+      "brows": "eyebrow009",
+      "hair": "ponytail01",
+      "hairTint": "#4a3626",
+      "top": "toigo_keyhole_tank_top",
+      "topHiVis": true,
+      "under": "joepal_crude_t-shirt_female",
+      "underColor": "#2f3329",
+      "bottom": "cortu_cargo_pants",
+      "bottomColor": "#5a5f4b",
+      "shoes": "toigo_ankle_boots_male",
+      "cap": true,
+      "capColor": "#1d1f1a"
+    }
+  ]
+}

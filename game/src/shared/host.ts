@@ -32,6 +32,7 @@ import {
   MI_PER_UNIT,
   PICKUP_RADIUS,
   PROTOCOL_VERSION,
+  RUCKER_VARIANTS,
   STAMINA_MAX,
   STREAK_MAX_LEVEL,
   STREAK_STEP_BONUS,
@@ -428,6 +429,15 @@ export class Host {
   // ---------------------------------------------------------------------------
   // Match setup
 
+  /** Least-used character variant, so a room shows as many different ruckers as possible. */
+  private pickSkin(): number {
+    const used = new Array<number>(RUCKER_VARIANTS).fill(0);
+    for (const q of this.players) used[q.skin % RUCKER_VARIANTS]++;
+    const least = Math.min(...used);
+    const options = used.flatMap((c, i) => (c === least ? [i] : []));
+    return options[Math.floor(this.rng() * options.length)];
+  }
+
   private newPlayer(fields: {
     id: string;
     sid: string;
@@ -451,7 +461,7 @@ export class Host {
       lb,
       unit: fields.unit,
       w: fields.w,
-      skin: Math.floor(this.rng() * 6),
+      skin: this.pickSkin(),
       m: makeMover(s.x, s.z, s.h, this.world),
       prevX: s.x,
       prevZ: s.z,

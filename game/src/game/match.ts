@@ -46,6 +46,7 @@ import {
 } from '../shared/protocol';
 import { Ter, type World } from '../shared/world';
 import { FlagView, PickupView } from '../render/props';
+import { preloadRuckers } from '../render/assets';
 import { type Pose, RuckerView } from '../render/rucker';
 import type { GameRenderer } from '../render/scene';
 import type { Controls } from '../ui/controls';
@@ -172,6 +173,8 @@ export class Match {
     this.cdEnd = performance.now() / 1000 + o.start.cd;
     const meInfo = o.start.players.find((p) => p.n === this.me)!;
     this.mover = makeMover(meInfo.x, meInfo.z, meInfo.h, this.world);
+    // the local player's model first, then everyone else's
+    preloadRuckers([meInfo.skin, ...o.start.players.filter((p) => p.n !== this.me).map((p) => p.skin)]);
     for (const p of o.start.players) {
       const isMe = p.n === this.me;
       const tagSub = `${packLabel(p.unit, p.w)}${p.bot ? ' · BOT' : ''}`;
@@ -180,6 +183,7 @@ export class Match {
       view.root.rotation.order = 'YXZ';
       view.root.rotation.y = p.h;
       this.r.dynamic.add(view.root);
+      if (isMe) view.onStep = () => this.footStep();
       this.players.set(p.n, {
         info: p,
         view,
@@ -356,6 +360,7 @@ export class Match {
           const color = e.kind === 'w' ? '#3fb6ff' : e.kind === 'e' ? '#ff9b1f' : '#ffd24a';
           this.r.fx.burst(v.info.x, this.world.heightAt(v.info.x, v.info.z) + 1.1, v.info.z, color, e.n === me ? 34 : 14);
         }
+        if (e.kind !== 's') this.players.get(e.n)?.view.drink();
         if (e.n !== me) {
           if (e.kind === 's') hud.feed(`${this.nameOf(e.n)} grabbed a golden plate!`, '#ffd24a');
           break;
@@ -669,7 +674,8 @@ export class Match {
       p.rv = a.v + (b.v - a.v) * t;
       p.ry = W.groundAt(p.rx, p.rz);
     }
-    // carried players ride on their carrier's shoulders
+    // everyone on their feet first; carried players then ride on their carrier's shoulders
+    const riders: [RuckerView, RuckerView][] = [];
     for (const [, p] of this.players) {
       const v = p.view;
       if (p.flags & F_GONE) {
@@ -681,10 +687,7 @@ export class Match {
       if (pf & F_CARRIED && p.partner >= 0) {
         const c = this.players.get(p.partner);
         if (c) {
-          const h = c.rh;
-          v.root.position.set(c.rx + Math.cos(h) * 0.95, c.ry + 1.62, c.rz - Math.sin(h) * 0.95);
-          v.root.rotation.set(0, h, Math.PI / 2);
-          v.animate(dt, 0, false, 'carried', 0);
+          riders.push([c.view, v]);
           continue;
         }
       }
@@ -697,10 +700,16 @@ export class Match {
       else if (isMe ? this.mover.bonkT > 0 : pf & F_BONK) pose = 'bonk';
       else if (pf & F_CARRYING) pose = 'carry';
       const sprint = isMe ? this.mover.sprinting : (pf & F_SPRINT) !== 0;
-      v.animate(dt, p.rv, sprint, pose, isMe ? this.mover.grade : 0);
+      const stamina = isMe ? this.mover.stamina : p.stamina;
+      v.animate(dt, p.rv, sprint, pose, isMe ? this.mover.grade : this.gradeAlong(p.rx, p.rz, p.rh), {
+        // tiredness only shows once the tank is getting low
+        fatigue: Math.min(1, Math.max(0, (60 - stamina) / 60)),
+        limp: pf & F_BLISTER ? 0.8 : pf & F_HOTSPOT ? 0.25 : 0,
+      });
       const surge = (pf & F_SURGE) !== 0;
       v.setGlow(surge ? '#ffd24a' : TEAM_COLORS[p.info.team], surge ? 0.8 : pf & F_FLAG ? 0.45 : sprint ? 0.25 : 0);
     }
+    for (const [carrier, rider] of riders) carrier.placeRider(rider, dt);
 
     // flags
     for (const f of this.flags) {
@@ -742,11 +751,13 @@ export class Match {
 
     // footsteps and dust
     if (this.mover.moving && !carried && this.started) {
-      this.stepAcc += dt * this.mover.speed;
-      if (this.stepAcc > 2.4) {
-        this.stepAcc = 0;
-        sfx.step(ter, this.mover.sprinting);
-        if (ter === Ter.WATER || ter === Ter.MUD) this.r.fx.splash(this.mover.x, this.mover.y, this.mover.z, ter === Ter.MUD);
+      // the detailed body reports its own foot strikes (footStep); the low-poly one doesn't
+      if (!me.view.detailed) {
+        this.stepAcc += dt * this.mover.speed;
+        if (this.stepAcc > 2.4) {
+          this.stepAcc = 0;
+          this.footStep();
+        }
       }
       this.fxAcc += dt;
       if (this.mover.sprinting && this.fxAcc > 0.06) {
@@ -885,10 +896,28 @@ export class Match {
     this.controls.setEnabled(false);
     this.hud.show(false);
     sfx.stopMusic();
-    for (const p of this.players.values()) this.r.dynamic.remove(p.view.root);
+    for (const p of this.players.values()) {
+      this.r.dynamic.remove(p.view.root);
+      p.view.dispose();
+    }
     for (const f of this.flags) f.view.group.removeFromParent();
     for (const v of this.pickups.values()) this.r.dynamic.remove(v.group);
     this.r.dynamic.clear();
+  }
+
+  /** Footstep sound (and splash) for the local player, in step with the feet. */
+  private footStep() {
+    if (!this.started || !this.mover.moving || this.myFlags & F_CARRIED) return;
+    const ter = this.mover.ter;
+    sfx.step(ter, this.mover.sprinting);
+    if (ter === Ter.WATER || ter === Ter.MUD) this.r.fx.splash(this.mover.x, this.mover.y, this.mover.z, ter === Ter.MUD);
+  }
+
+  /** Slope along a heading (rise over run), for other players' lean into hills. */
+  private gradeAlong(x: number, z: number, h: number): number {
+    const dx = Math.sin(h) * 1.5;
+    const dz = Math.cos(h) * 1.5;
+    return (this.world.groundAt(x + dx, z + dz) - this.world.groundAt(x - dx, z - dz)) / 3;
   }
 
   myScoreText(): string {
