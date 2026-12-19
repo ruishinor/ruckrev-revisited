@@ -234,7 +234,8 @@ const stepSound = (surface: Surface): SoundDef => ({
   name: SURFACES[surface].name,
   group: 'Footsteps',
   when: `${SURFACES[surface].when} Each step also rattles the ruck, louder with a heavier pack.`,
-  rev: 1,
+  // rev 2: previews at real rucking cadence (march ~130 steps/min, ruck shuffle ~175)
+  rev: 2,
   params: [
     { key: 'pace', label: 'Pace', choices: PACE, def: 0.67 },
     { key: 'pack', label: 'Pack', choices: PACKS, def: 30 },
