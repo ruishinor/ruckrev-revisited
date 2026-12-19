@@ -216,10 +216,16 @@ Sources for the paces, the gaits and the load-carriage risks:
 |---|---|---|
 | Triangles per frame | 400k | 200k |
 | Draw calls per frame | 130 | 80 |
-| Measured on the title screen, Dec 2026 | ~320k, 92 | ~160k, 53 |
+| Measured on the title screen (no ruckers), Dec 2026 | ~340k, 106 | ~187k, 79 |
+| Measured in a solo match (5 ruckers), Dec 2026 | ~408k, 249 **over** | ~233k, 163 **over** |
+
+The match is over budget on both profiles; it was before the rucking realism pass too.
+Most of it is the ruckers: each body is 8 to 10 draw calls, plus 3 to 5 for its ruck.
+Merging each rucker's parts into fewer draws is the next performance task.
 
 To measure: `renderer.info.render` in the browser, with the dev hook `window.__rr` in
-`npm run dev`.
+`npm run dev`. Measure in a match as well as on the title screen: the title has no
+ruckers.
 
 | Asset | Budget **[check]** |
 |---|---|
