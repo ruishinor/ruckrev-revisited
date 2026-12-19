@@ -142,6 +142,8 @@ export class Match {
   private frozenT = 0;
   private myDist = 0;
   private lastPlace = 0;
+  private overtakeAt = -99;
+  private leadAt = -99;
   private cadreState: CadreState | null = null;
   private cadreDoneLocal = false;
   private finalPush = false;
@@ -848,11 +850,18 @@ export class Match {
       teams = [0, 1].map((t) => ({ team: t, score: rows.filter((r) => r.team === t).reduce((s, r) => s + r.score, 0) }));
     }
     this.hud.setBoard(rows, teams);
-    const place = [...rows].sort((a, b) => b.score - a.score).findIndex((r) => r.me) + 1;
-    if (this.started && this.lastPlace && place < this.lastPlace && this.time > 5) {
+    // Place counts only rivals strictly ahead on whole points, so ruckers walking
+    // side by side (ties, sub-point jitter) don't trade a string of "overtakes".
+    const mine = Math.floor(rows.find((r) => r.me)?.score ?? 0);
+    const place = 1 + rows.filter((r) => !r.me && Math.floor(r.score) > mine).length;
+    if (this.started && this.lastPlace && place < this.lastPlace && this.time > 5 && this.time - this.overtakeAt > 1.5) {
+      this.overtakeAt = this.time;
       sfx.overtake();
       this.pop(`▲ #${place}`, '#8ff0a8');
-      if (place === 1) this.hud.feed('You took the lead!', '#ffd24a');
+      if (place === 1 && this.time - this.leadAt > 12) {
+        this.leadAt = this.time;
+        this.hud.feed('You took the lead!', '#ffd24a');
+      }
     }
     this.lastPlace = place;
 

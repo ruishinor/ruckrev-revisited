@@ -310,6 +310,10 @@ label.check input { width: 22px; height: 22px; margin-top: 1px; accent-color: va
 @media (max-width: 760px) and (orientation: portrait) {
   /* thumbs own the bottom of the screen: move stamina + tips up top */
   .hud-compass { top: calc(92px + var(--safe-t)); }
+  /* bonus chips get their own full-width row under the compass: between the
+     board and the map there is room for only one of them */
+  .hud-chips { position: absolute; top: 116px; left: 0; right: 0; max-width: none; margin: 0; }
+  .chip { font-size: 11px; padding: 1px 6px; }
   .hud-bottom { top: calc(156px + var(--safe-t)); bottom: auto; width: calc(100% - 40px); gap: 4px; }
   .hud-bottom .hud-stamina { order: 1; }
   .hud-bottom .hud-stats { order: 2; }
