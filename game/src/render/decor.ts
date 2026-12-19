@@ -110,6 +110,72 @@ interface Volunteer {
   t: number;
 }
 
+/** Wind shared by every swaying material: time and strength. */
+const WIND = { uTime: { value: 0 }, uWind: { value: 1 } };
+/** sin(ph) and sin(2.7 ph) both repeat after this many seconds, so time can wrap without a jump. */
+const WIND_PERIOD = (20 * Math.PI) / 1.6;
+
+/**
+ * Bends vertices downwind by their aSway weight (0 at the base, metres at the top), in world
+ * space, with gust waves that roll across the course. Geometry without aSway stays still.
+ */
+const SWAY_PROJECT = `vec4 mvPosition = vec4( transformed, 1.0 );
+#ifdef USE_INSTANCING
+  mvPosition = instanceMatrix * mvPosition;
+#endif
+vec4 swayW = modelMatrix * mvPosition;
+float swayPh = dot( swayW.xz, vec2( 0.11, 0.07 ) ) + uTime * 1.6;
+float swayK = ( sin( swayPh ) * 0.6 + sin( swayPh * 2.7 + 1.3 ) * 0.22 + 0.4 ) * aSway * uWind;
+swayW.xz += vec2( 0.86, 0.5 ) * swayK;
+mvPosition = viewMatrix * swayW;
+gl_Position = projectionMatrix * mvPosition;`;
+
+/**
+ * A material that sways with the wind. upLit: both faces keep the (upward) vertex normal, so
+ * thin double-sided blades are lit like the ground instead of going dark on their back faces.
+ */
+function swaying<T extends THREE.Material>(m: T, upLit = false): T {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = WIND.uTime;
+    sh.uniforms.uWind = WIND.uWind;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aSway;\nuniform float uTime;\nuniform float uWind;')
+      .replace('#include <project_vertex>', SWAY_PROJECT);
+    if (upLit) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
+  };
+  m.customProgramCacheKey = () => (upLit ? 'sway-uplit' : 'sway');
+  return m;
+}
+
+/** Copies of the parts with a sway weight: zero at the foot, `amount` metres at the top, rising with height squared. */
+function withSway(parts: PropPart[], amount: number): PropPart[] {
+  if (!amount) return parts;
+  const v = new THREE.Vector3();
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const pt of parts) {
+    const pos = pt.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(pt.matrix);
+      lo = Math.min(lo, v.y);
+      hi = Math.max(hi, v.y);
+    }
+  }
+  const span = Math.max(1e-4, hi - lo);
+  return parts.map((pt) => {
+    const g = pt.geometry.clone();
+    const pos = g.attributes.position;
+    const w = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(pt.matrix);
+      const k = (v.y - lo) / span;
+      w[i] = amount * k * k;
+    }
+    g.setAttribute('aSway', new THREE.BufferAttribute(w, 1));
+    return { ...pt, geometry: g };
+  });
+}
+
 const GRASS_CELL = 1.3;
 
 export class Decor {
@@ -154,10 +220,12 @@ export class Decor {
     });
     for (const [name, items] of byName) {
       // only near trees cast shadows: the shadow map covers a few dozen metres around the player
+      // near trees sway in the wind; far ones are too small to show it
+      const sway = name.startsWith('pine') ? 0.16 : 0.22;
       this.addLodSet(items, [
-        [name, 50, hi],
-        [name, 95, false],
-        [`${name}_lod`, 230, false],
+        [name, 50, hi, sway],
+        [name, 95, false, sway],
+        [`${name}_lod`, 230, false, sway * 0.7],
         [`${name}_far`, Infinity, false],
       ]);
     }
@@ -170,8 +238,8 @@ export class Decor {
     bushes.forEach((items, k) => {
       const name = k ? 'bush_b' : 'bush_a';
       this.addLodSet(items, [
-        [name, 60, false],
-        [`${name}_lod`, 150, false],
+        [name, 60, false, 0.06],
+        [`${name}_lod`, 150, false, 0.06],
       ]);
     });
     const rnd = mulberry32(23);
@@ -193,7 +261,7 @@ export class Decor {
     this.grassR = hi ? 36 : 24;
     const cap = Math.ceil(Math.PI * (this.grassR / GRASS_CELL + 1.5) ** 2);
     // blades lit like the ground they grow from (side-lit thin blades go almost black): normals
-    // point up, and both windings are in the mesh so the back face isn't flipped dark
+    // point up, and the double-sided material keeps them up on the back faces too
     const upright = (parts: PropPart[]) =>
       parts.map((pt) => {
         const g = pt.geometry.clone();
@@ -201,21 +269,9 @@ export class Decor {
         const up = new Float32Array(n * 3);
         for (let i = 0; i < n; i++) up[i * 3 + 1] = 1;
         g.setAttribute('normal', new THREE.BufferAttribute(up, 3));
-        const idx = g.index;
-        if (idx) {
-          const a = idx.array;
-          const both = new Uint32Array(a.length * 2);
-          both.set(a);
-          for (let i = 0; i < a.length; i += 3) {
-            both[a.length + i] = a[i];
-            both[a.length + i + 1] = a[i + 2];
-            both[a.length + i + 2] = a[i + 1];
-          }
-          g.setIndex(new THREE.BufferAttribute(both, 1));
-        }
         return { ...pt, geometry: g };
       });
-    this.grass = ['grass_a', 'grass_b'].map((n) => new InstancedProp(upright(propParts(gltf, n)), cap, material, false));
+    this.grass = ['grass_a', 'grass_b'].map((n) => new InstancedProp(withSway(upright(propParts(gltf, n)), 0.09), cap, material, false));
     for (const g of this.grass) g.addTo(this.group);
     // stakes with flagging tape, alternating sides like the old markers
     const T = W.trail;
@@ -240,19 +296,20 @@ export class Decor {
   private material(role: string): THREE.Material {
     let m = this.mats.get(role);
     if (m) return m;
-    if (role === 'grass') m = new THREE.MeshLambertMaterial({ vertexColors: true });
+    if (role === 'grass') m = swaying(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), true);
     else if (role === 'banner_tent') m = new THREE.MeshLambertMaterial({ map: valanceTexture() });
     else if (role === 'banner_flag') m = new THREE.MeshLambertMaterial({ map: featherTexture(), side: THREE.DoubleSide });
-    else m = new THREE.MeshLambertMaterial({ vertexColors: true });
+    // trees and bushes carry sway weights; rocks, tables and the rest have none and stay put
+    else m = swaying(new THREE.MeshLambertMaterial({ vertexColors: true }));
     this.mats.set(role, m);
     return m;
   }
 
-  /** levels: [prop name, use within this distance, cast shadows] from near to far. */
-  private addLodSet(items: Item[], levels: [string, number, boolean][]) {
+  /** levels: [prop name, use within this distance, cast shadows, sway in metres] from near to far. */
+  private addLodSet(items: Item[], levels: [string, number, boolean, number?][]) {
     const m = (r: string) => this.material(r);
     const set: LodSet = {
-      levels: levels.map(([name, until, shadows]) => ({ prop: new InstancedProp(propParts(this.gltf, name), items.length, m, shadows), until })),
+      levels: levels.map(([name, until, shadows, sway]) => ({ prop: new InstancedProp(withSway(propParts(this.gltf, name), sway ?? 0), items.length, m, shadows), until })),
       items,
     };
     for (const l of set.levels) l.prop.addTo(this.group);
@@ -411,6 +468,7 @@ export class Decor {
   }
 
   update(dt: number, camera: THREE.Camera, focus: THREE.Vector3 | null) {
+    WIND.uTime.value = (WIND.uTime.value + dt) % WIND_PERIOD;
     const c = camera.position;
     if ((this.lodAt.x - c.x) ** 2 + (this.lodAt.y - c.z) ** 2 > 36) {
       this.lodAt.set(c.x, c.z);

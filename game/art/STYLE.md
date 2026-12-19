@@ -94,6 +94,9 @@ All animation is procedural (`src/render/human/motion.ts`), driven by the simula
 - Celebrations and the volunteers' cheer are short and readable from 15 m.
 - A body is never shown in its bind pose. The low-poly figure stands in until the model
   has loaded.
+- The course is never dead still: trees, bushes and grass sway in the wind, with gust
+  waves rolling across the field (`aSway` weights in `src/render/decor.ts`). Far trees,
+  rocks and course furniture stay put.
 
 ## 6. The course
 
@@ -194,6 +197,11 @@ item lists the usual cause.
 - *Plain colour where a logo should be:* UVs pruned in optimization **[check]**.
 - *Props hovering over or buried in slopes:* placement ignores terrain height.
 - *Near-black grass:* blades lit from the side; their normals must point up.
+- *Grass you can't see from the camera:* blades thinner than a pixel at a few metres. Keep
+  them 4 to 7 cm wide.
+- *Smooth balls for bushes or tree crowns:* foliage is faceted like the pines (flat shaded,
+  lumpy), never smooth spheres.
+- *A lawn instead of a meadow:* one flat green with no tussocks or colour patches.
 - *Lake or stream drawn as flat dark green:* something is drawn above the water plane.
 - *Black mountains, or mountains floating over a band of sky:* inverted triangle winding.
 - *Trees popping in nearer than about 60 m:* an LOD distance is too short.

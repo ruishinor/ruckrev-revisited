@@ -140,7 +140,7 @@ def box(P, center, size, c, smooth=False):
         P.f([vs[i] for i in q], smooth)
 
 
-def blob(P, center, radius, subdiv, seed, amp, color_fn, squash=(1, 1, 1), floor=None, freq=1.6):
+def blob(P, center, radius, subdiv, seed, amp, color_fn, squash=(1, 1, 1), floor=None, freq=1.6, smooth=True):
     tmp = bmesh.new()
     bmesh.ops.create_icosphere(tmp, subdivisions=subdiv, radius=1.0)
     off = V((seed * 1.7, seed * 0.9, seed * 2.3))
@@ -154,7 +154,7 @@ def blob(P, center, radius, subdiv, seed, amp, color_fn, squash=(1, 1, 1), floor
             co.z = floor + (co.z - floor) * 0.12
         out[vt] = P.v(co, color_fn(co, d, n))
     for fc in tmp.faces:
-        P.f([out[x] for x in fc.verts])
+        P.f([out[x] for x in fc.verts], smooth)
     tmp.free()
 
 
@@ -277,10 +277,11 @@ def birch(seed, height, lod=False):
             base = V((0, 0, height * (0.42 + 0.12 * rnd.random())))
             tube(P, base, c * 0.75 + V((0, 0, cz * 0.25)) - V((0, 0, 0.3)), 0.045, 0.018, 4, lambda t, a, co: mix(white, mark, 0.3))
     top = cz + 2.2
+    # faceted leafy clumps (not smooth balls), slightly taller than wide like a birch crown
     for i, (c, r) in enumerate(centres):
-        blob(P, c, r, 1 if lod else 2, seed * 7 + i, 0.22,
-             lambda co, d, n: mix(leaf_dark, mix(leaf, leaf_light, max(0.0, d.z)), 0.45 + 0.55 * (co.z - (cz - 1.4)) / (top - cz + 1.4) + 0.15 * n) * (0.94 + 0.1 * rnd.random()),
-             squash=(1, 1, 0.86))
+        blob(P, c, r, 1 if lod else 2, seed * 7 + i, 0.34,
+             lambda co, d, n: mix(leaf_dark, mix(leaf, leaf_light, max(0.0, d.z)), 0.4 + 0.55 * (co.z - (cz - 1.4)) / (top - cz + 1.4) + 0.22 * n) * (0.88 + 0.2 * rnd.random()),
+             squash=(0.94, 0.94, 1.0), freq=2.2, smooth=False)
     return P
 
 
@@ -288,12 +289,13 @@ def bush(seed, lod=False):
     rnd = random.Random(seed)
     P = Part()
     leaf, dark = mix(col('leaf'), col('grass'), 0.5), col('leaf_dark')
+    # faceted leafy lobes (like the pines), darker underneath and in the hollows
     for i in range(3):
         a = TAU * i / 3 + rnd.random()
-        c = V((math.cos(a) * 0.38, math.sin(a) * 0.38, 0.42 + rnd.random() * 0.12))
-        blob(P, c, 0.55 + 0.15 * rnd.random(), 1 if lod else 2, seed * 5 + i, 0.25,
-             lambda co, d, n: mix(dark, leaf, 0.35 + 0.6 * max(0.0, d.z) + 0.2 * n) * (0.9 + 0.15 * rnd.random()),
-             squash=(1.05, 1.0, 0.82), floor=0.02)
+        c = V((math.cos(a) * 0.36, math.sin(a) * 0.36, 0.4 + rnd.random() * 0.2))
+        blob(P, c, 0.52 + 0.16 * rnd.random(), 1 if lod else 2, seed * 5 + i, 0.36,
+             lambda co, d, n: mix(dark, leaf, 0.25 + 0.6 * max(0.0, d.z) + 0.3 * n) * (0.84 + 0.26 * rnd.random()),
+             squash=(1.05, 1.0, 0.86), floor=0.02, freq=2.3, smooth=False)
     return P
 
 
@@ -314,9 +316,10 @@ def grass(seed, blades=7):
     for _ in range(blades):
         a = rnd.random() * TAU
         lean = 0.25 + rnd.random() * 0.45
-        h = 0.28 + rnd.random() * 0.3
-        w = 0.022 + rnd.random() * 0.012
-        ox, oy = rnd.uniform(-0.1, 0.1), rnd.uniform(-0.1, 0.1)
+        h = 0.3 + rnd.random() * 0.34
+        # wide enough to read at a few metres (a real clump is many thin blades; we draw it as a few broad ones)
+        w = 0.042 + rnd.random() * 0.03
+        ox, oy = rnd.uniform(-0.13, 0.13), rnd.uniform(-0.13, 0.13)
         d = V((math.cos(a), math.sin(a), 0))
         side = V((-d.y, d.x, 0)) * w
         o = V((ox, oy, 0))
@@ -534,7 +537,7 @@ def build(only):
         'bush_a': lambda: bush(3), 'bush_a_lod': lambda: bush(3, lod=True), 'bush_b': lambda: bush(8), 'bush_b_lod': lambda: bush(8, lod=True),
         'rock_a': lambda: rock(2), 'rock_b': lambda: rock(6, mossy=True), 'rock_c': lambda: rock(13),
         'rock_a_lod': lambda: rock(2, lod=True), 'rock_b_lod': lambda: rock(6, mossy=True, lod=True), 'rock_c_lod': lambda: rock(13, lod=True),
-        'grass_a': lambda: grass(4), 'grass_b': lambda: grass(19, 9),
+        'grass_a': lambda: grass(4, 11), 'grass_b': lambda: grass(19, 13),
         'table': table, 'jug': jug, 'stake': stake,
         'pickup_water': pickup_water, 'pickup_electro': pickup_electro, 'pickup_plate': pickup_plate,
     }

@@ -121,8 +121,9 @@ export class WorldView {
     const nz = new Noise2D(31);
     const col = TERRAIN.map((t) => srgb(t.color[0], t.color[1], t.color[2]));
     const tmp = new THREE.Color();
-    const grassDry = srgb(0.6, 0.6, 0.32);
+    const grassDry = srgb(0.6, 0.57, 0.34);
     const grassLush = srgb(0.27, 0.48, 0.2);
+    const grassCool = srgb(0.25, 0.42, 0.27);
     const bed = srgb(0.3, 0.38, 0.33);
     // vertex i sits on world grid node i (PlaneGeometry rows run along +x, then +z)
     for (let i = 0; i < pos.count; i++) {
@@ -138,8 +139,9 @@ export class WorldView {
       const v = nz.get(x / 9, z / 9);
       if (t === Ter.GRASS) {
         // dry meadow patches and lush hollows
-        tmp.lerp(grassDry, Math.max(0, nz.get(x / 40, z / 40)) * 0.9);
+        tmp.lerp(grassDry, Math.max(0, nz.get(x / 40, z / 40)) * 0.75);
         tmp.lerp(grassLush, Math.max(0, nz.get(x / 23 + 7.7, z / 23 - 3.1)) * 0.7);
+        tmp.lerp(grassCool, Math.max(0, nz.get(x / 61 - 3.3, z / 61 + 9.1)) * 0.6);
         if (h > 12) tmp.lerp(col[Ter.ROCK], Math.min(0.5, (h - 12) / 16));
         grassW[i] = 1;
       }
@@ -191,7 +193,10 @@ export class WorldView {
           vec2 dA = texture2D(detailMap, vGround * 0.25).rg;
           vec2 dB = texture2D(detailMap, vGround * 0.0577 + vec2(0.37, 0.71)).rg;
           vec2 dt = dA * 0.62 + dB * 0.38;
-          diffuseColor.rgb *= 0.55 + 0.9 * mix(dt.g, dt.r, vGrass);`,
+          diffuseColor.rgb *= 0.55 + 0.9 * mix(dt.g, dt.r, vGrass);
+          // meadow grass grows in tussocks, darker in the gaps between them
+          float tus = texture2D(detailMap, vGround * 0.41 + vec2(0.53, 0.19)).r;
+          diffuseColor.rgb *= 1.0 + (tus - 0.5) * 1.1 * vGrass;`,
         );
     };
     mat.customProgramCacheKey = () => 'terrain-detail';
