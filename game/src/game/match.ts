@@ -1,6 +1,8 @@
 // Client-side match: local movement (client-authoritative), interpolation of
 // everyone else, and all the feedback (sound, popups, banners, camera).
 import * as THREE from 'three';
+import { cheerFrom, effortFrom, fatigueFrom, heartFrom, smoothEffort } from '../audio/library';
+import { audioScene } from '../audio/scene';
 import { haptic, sfx } from '../audio/sfx';
 import type { Net } from '../net/net';
 import {
@@ -18,7 +20,7 @@ import {
 } from '../shared/constants';
 import { distIn, fmtInt, fmtPace, packLabel, paceUnit, scoreIn, scoreUnit } from '../shared/format';
 import { angleDelta, dist2 } from '../shared/math';
-import { type Mover, makeMover, stepMover } from '../shared/physics';
+import { MAX_SPEED, type Mover, makeMover, stepMover } from '../shared/physics';
 import {
   C_BONK,
   C_FIXING,
@@ -156,6 +158,13 @@ export class Match {
   ended = false;
   private tmpV = new THREE.Vector3();
   private lastTer: Ter = Ter.TRAIL;
+  /** pack plus any buddy being carried, for footsteps */
+  private loadLb = 0;
+  /** 0..1 of a flat-out sprint */
+  private speed01 = 0;
+  /** smoothed effort for breathing: rises fast, recovers slowly */
+  private effortS = 0;
+  private burpeeT = 0;
 
   constructor(o: MatchOptions) {
     this.world = o.world;
@@ -460,7 +469,7 @@ export class Match {
         break;
       case 'fpass':
         if (e.to === me) {
-          sfx.carry();
+          sfx.flagPass();
           hud.banner('YOU HAVE THE FLAG', `×${FLAG_SCORE_MUL} points · Never let it touch the ground`, '#ff6b5e');
           this.showTip('flag');
         } else if (e.from === me) hud.feed(`Flag passed to ${this.nameOf(e.to)}`);
@@ -492,14 +501,14 @@ export class Match {
       case 'cadre':
         this.cadreState = e.c;
         this.cadreDoneLocal = false;
-        sfx.finalPush();
+        sfx.cadre();
         haptic([30, 30, 30]);
         hud.banner(e.c.type === 'gold' ? 'GOLD RUSH!' : e.c.type === 'huddle' ? 'TEAM HUDDLE!' : 'CADRE ORDER!', '', '#ffd24a');
         break;
       case 'cwin':
         if (e.n === me) {
           this.cadreDoneLocal = true;
-          sfx.lap();
+          sfx.cadreDone();
           hud.banner('ORDER COMPLETE', `${this.fmtB(e.b)} ${scoreUnit(this.unit)}`, '#8ff0a8');
           this.pop(this.fmtB(e.b), '#8ff0a8');
         }
@@ -602,6 +611,8 @@ export class Match {
       Math.min(dt, 0.05),
       W,
     );
+    this.loadLb = me.info.lb + carriedLb;
+    this.speed01 = Math.min(1, this.mover.speed / MAX_SPEED);
     if (carried && partner) {
       this.mover.x = partner.rx;
       this.mover.z = partner.rz;
@@ -781,7 +792,8 @@ export class Match {
     this.hud.tick(dt);
     this.hud.setScore(me.score);
     this.hud.setStamina(this.mover.stamina);
-    sfx.heartbeat(dt, this.started && this.mover.stamina < 20 ? (20 - this.mover.stamina) / 20 : 0);
+    sfx.heartbeat(dt, this.started ? heartFrom(this.mover.stamina) : 0);
+    this.updateSound(dt, { carried, frozen, hasFlag });
     const chips: { cls: string; text: string }[] = [];
     if (me.streak > 0) chips.push({ cls: 'streak', text: `STREAK ×${(1 + STREAK_STEP_BONUS * me.streak).toFixed(2).replace(/0$/, '')}` });
     if (hasFlag) chips.push({ cls: 'flag', text: `FLAG ×${FLAG_SCORE_MUL}` });
@@ -887,15 +899,14 @@ export class Match {
     this.controls.setEnabled(false);
     this.hud.alert(null);
     this.hud.cadre(null, 0, false);
-    sfx.setIntensity(0);
-    sfx.stopMusic();
+    sfx.endMatch();
   }
 
   dispose() {
     this.disposed = true;
     this.controls.setEnabled(false);
     this.hud.show(false);
-    sfx.stopMusic();
+    sfx.endMatch();
     for (const p of this.players.values()) {
       this.r.dynamic.remove(p.view.root);
       p.view.dispose();
@@ -909,8 +920,39 @@ export class Match {
   private footStep() {
     if (!this.started || !this.mover.moving || this.myFlags & F_CARRIED) return;
     const ter = this.mover.ter;
-    sfx.step(ter, this.mover.sprinting);
+    sfx.step(ter, this.mover.sprinting, this.loadLb, this.speed01);
     if (ter === Ter.WATER || ter === Ter.MUD) this.r.fx.splash(this.mover.x, this.mover.y, this.mover.z, ter === Ter.MUD);
+  }
+
+  /** Breathing, the flag on your back, burpees, and the ambience around you. */
+  private updateSound(dt: number, s: { carried: boolean; frozen: boolean; hasFlag: boolean }) {
+    const m = this.mover;
+    const effort = effortFrom({
+      started: this.started && !this.ended,
+      moving: m.moving,
+      speed01: this.speed01,
+      sprint: m.sprinting,
+      grade: m.grade,
+      loadLb: this.loadLb,
+      carried: s.carried,
+      frozen: s.frozen,
+    });
+    this.effortS = smoothEffort(this.effortS, effort, dt);
+    const around = audioScene(this.world, this.r.quality).at(m.x, m.z);
+    sfx.surroundings(around);
+    sfx.body({
+      effort: this.effortS,
+      fatigue: this.started ? fatigueFrom(m.stamina) : 0,
+      flagSpeed: s.hasFlag ? this.speed01 : -1,
+      cheer: this.started ? cheerFrom(around.crowdDist, m.moving) : 0,
+    });
+    if (s.frozen && this.started) {
+      this.burpeeT -= dt;
+      if (this.burpeeT <= 0) {
+        this.burpeeT = 1.15;
+        sfx.burpee();
+      }
+    } else this.burpeeT = 0.3;
   }
 
   /** Slope along a heading (rise over run), for other players' lean into hills. */

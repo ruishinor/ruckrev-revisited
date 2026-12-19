@@ -1,5 +1,6 @@
 // App shell: screens, connection lifecycle and the render loop.
 import './styles.css';
+import { audioScene } from './audio/scene';
 import { sfx } from './audio/sfx';
 import { Match } from './game/match';
 import { Net, type NetStatus, normalizeRoomCode } from './net/net';
@@ -148,7 +149,10 @@ class App {
         this.renderer.orbit(this.menuT, dt);
         this.renderer.worldView.update(dt, this.menuT, -1, this.renderer.camera);
         this.renderer.fx.update(dt);
+        const c = this.renderer.camera.position;
+        sfx.surroundings(audioScene(this.world, this.renderer.quality).at(c.x, c.z), 0.6);
       }
+      sfx.update();
       this.renderer.render(dt);
     } catch (e) {
       console.error(e);
@@ -190,7 +194,7 @@ class App {
     this.paused = false;
     this.controls.setEnabled(false);
     this.hud.show(false);
-    sfx.stopMusic();
+    sfx.endMatch();
   }
 
   goTitle(notice?: string) {
@@ -479,7 +483,7 @@ class App {
       S.clearUi();
     }
     this.hud.banner('TIME!', 'Round complete', '#ffd24a');
-    sfx.finalPush();
+    sfx.timeUp();
     const me = m.rows.find((r) => r.id === this.myId);
     const prevBest = this.stats.best;
     if (me) {

@@ -10,6 +10,8 @@ Colours, budgets and names come from [`palette.json`](palette.json), the single 
 truth for the Blender scripts, the renderer and the checker. Change a colour there, not in
 a script.
 
+Sound has its own section: [12. Sound](#12-sound).
+
 ## 1. The look in one paragraph
 
 A sunlit late-afternoon trail race in the mountains. Stylised-real: real human proportions
@@ -226,3 +228,46 @@ item lists the usual cause.
   3. Add it to the required list in `art/check.mjs` if the game depends on it.
   4. Look at it in lookdev under game lighting.
   5. Update this guide when it adds a rule.
+
+## 12. Sound
+
+The sound follows the look: grounded and real first, with a warm, clear reward voice on
+top. Everything is synthesized in the browser by `src/audio` (no recordings, nothing to
+download). The sound board page (`soundboard/`, built with `npm run soundboard` into
+`soundboard/dist`) plays the same code and collects a verdict and notes for each sound.
+
+**What it should sound like**
+- *The world is real.* Feet on gravel, sand, grass, mud, water and rock; a ruck that
+  rattles harder the heavier it is; breathing that climbs with effort and turns ragged
+  when stamina runs out; wind, leaves, birds, streams and the lake shore around you;
+  volunteers chatting and cheering at the aid stations.
+- *The race is a real race.* A start clock, an air horn, timing-mat chirps, cowbells, a
+  cadre's pea whistle and big drums for the final push. No arcade beeps.
+- *Rewards have one voice.* A wooden mallet (marimba-like) plays every "that was good":
+  pickups, checkpoints, streaks, saves. It climbs in pitch with the streak. Bad news
+  (blister, bonk, flag down) never uses the mallet: it gets thuds, sour tones and groans.
+- *The music sits under the effects.* A driving electronic track in A minor that builds
+  in layers from the start line to the final push. It never covers footsteps or rewards.
+
+**Levels** (measured in a full mix, loudest 400 ms; keep new sounds in these bands)
+
+| Layer | Level | Notes |
+|---|---|---|
+| Footsteps at ruck pace | about −27 dB | sprint about 3 dB louder; heavier packs a little louder |
+| Breathing | −32 dB at ruck pace, −28 dB sprinting | spent breathing gets a faint voiced edge |
+| Ambience beds | −32 to −37 dB | wind louder in the open, birds and leaves in the woods |
+| Music | about −25 dB | the mute toggle is separate from effects |
+| Pickups and small rewards | −16 to −20 dB | |
+| Big moments (GO, lap, flag down, final push) | −11 to −13 dB | the master compressor and limiter catch the peaks |
+
+**Sounds-wrong checklist**
+- *Machine-gun footsteps:* the same take twice in a row; every surface needs several takes.
+- *Chiptune, square-wave beeps:* off-style. Use the mallet, a bell or a real-world source.
+- *A sound that stutters the game when it first plays:* its texture was built on the spot;
+  add it to `TEX_ORDER` so `warm()` builds it ahead.
+- *Music drowning the footsteps:* music bus too high.
+- *Silence on phone speakers:* the sound lives below about 150 Hz; add an upper knock.
+- *Clicks at loop points:* a texture without `loopable()`.
+
+**Revising a sound:** change its recipe in `src/audio/library.ts`, bump its `rev`, rebuild
+the board and update the artifact. Reviewers see "changed since your note" on that card.

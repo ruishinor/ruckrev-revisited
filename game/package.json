@@ -13,7 +13,8 @@
     "server": "tsx server/index.ts",
     "calibrate": "tsx scripts/calibrate.ts",
     "art": "node art/build.mjs",
-    "art:check": "node art/check.mjs"
+    "art:check": "node art/check.mjs",
+    "soundboard": "node scripts/build-soundboard.mjs"
   },
   "engines": {
     "node": ">=22"

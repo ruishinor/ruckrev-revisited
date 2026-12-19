@@ -67,7 +67,9 @@ Project settings: root directory `game`, framework Vite (see `vercel.json` for b
 | `src/render/` | Three.js scene, terrain, characters, props, particles, camera |
 | `src/game/match.ts` | Client match: local movement, interpolation, events, feedback |
 | `src/ui/` | HUD, touch and keyboard controls, menus, result card |
-| `src/audio/sfx.ts` | All sound and music, synthesized with WebAudio (no audio files) |
+| `src/audio/` | All sound and music, synthesized with WebAudio (no audio files): `library.ts` is the catalogue, `engine.ts` the buses and generated textures, `sfx.ts` what the game calls, `scene.ts` what is around the listener |
+| `soundboard/` | The sound review page: `npm run soundboard` builds it into `soundboard/dist` with the game's own audio code |
+| `art/` | The Blender asset pipeline and the style guide (`art/STYLE.md`, sound included) |
 | `api/` | Sign-up endpoint and admin export (Vercel Functions) |
 | `server/` | Optional dedicated WebSocket game server |
 

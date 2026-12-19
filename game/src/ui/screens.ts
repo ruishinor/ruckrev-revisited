@@ -782,7 +782,7 @@ export class ResultsScreen {
       el.textContent = fmtInt(target * e);
       if (k - lastTick > 0.06 && k < 1) {
         lastTick = k;
-        sfx.tick();
+        sfx.tick(k);
       }
       if (k < 1) requestAnimationFrame(step);
       else {
