@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import {photoScenes,challengePhoto} from '../src/data/challenge-photography.mjs';
 import {challengeCard} from '../src/data/challenge-card.mjs';
 import {communityPost} from '../src/data/community-posts.mjs';
@@ -51,7 +52,37 @@ for(const c of challenges){const svg=await readFile(join(root,'challenge-posts',
 for(const c of challenges){if(!Object.hasOwn(photoScenes,c.id))continue;const photo=(await readFile(join(root,'..','artwork/challenges',c.id+'.jpg'))).toString('base64');const svg=await readFile(join(root,'challenge-posts',c.id+'-photo.svg'),'utf8');if(svg!==challengePhoto(c,logoBase64,photo))throw Error('Incorrect photographic illustration '+c.id);}
 await auditPhotoPlacements(root,routes,css,assessments);
 const restricted=await findRestricted(root);if(restricted.length)throw Error(`Restricted document or archive files in static output: ${restricted.join(', ')}`);
-const sitemap=await readFile(join(root,'sitemap.xml'),'utf8');for(const route of hiddenLaunchRoutes(launch))if(sitemap.includes(launch.canonicalOrigin+route+'<'))throw Error(`Hidden launch route listed in sitemap: ${route}`);
-for(const path of routes){const html=await readFile(join(root,path,'index.html'),'utf8');if(!html.includes(`<link rel="canonical" href="${launch.canonicalOrigin}/${path?path+'/':''}"/>`))throw Error(`Canonical URL missing: ${path}`);}
+const sitemap=await readFile(join(root,'sitemap.xml'),'utf8');
+const hidden=new Set(hiddenLaunchRoutes(launch));
+const canonicals=routes.map(path=>path?'/'+path+'/':'/');
+assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]),
+ canonicals.filter(route=>!hidden.has(route)).map(route=>launch.canonicalOrigin+route));
+const titles=new Set();
+const descriptions=new Set();
+for(const [index,path] of routes.entries()){
+ const route=canonicals[index];
+ const html=await readFile(join(root,path,'index.html'),'utf8');
+ const head=html.split('</head>',1)[0];
+ const canonical=launch.canonicalOrigin+route;
+ assert.ok(head.includes(`<link rel="canonical" href="${canonical}"/>`),`Canonical URL missing: ${route}`);
+ const title=head.match(/<title>([^<]+)<\/title>/)?.[1];
+ const description=head.match(/<meta name="description" content="([^"]+)"\/>/)?.[1];
+ assert.ok(title&&description,`Missing search snippet: ${route}`);
+ assert.ok(!titles.has(title),`Duplicate search title: ${route}: ${title}`);
+ titles.add(title);
+ assert.ok(!descriptions.has(description),`Duplicate search description: ${route}`);
+ descriptions.add(description);
+ if(hidden.has(route)){
+  assert.ok(head.includes('<meta name="robots" content="noindex"/>'),route);
+  assert.doesNotMatch(head,/property="og:|name="twitter:|application\/ld\+json/,route);
+ }else{
+  assert.doesNotMatch(head,/name="robots" content="[^"]*noindex/,route);
+  assert.ok(head.includes(`property="og:url" content="${canonical}"`),route);
+  assert.ok(head.includes(`property="og:title" content="${title}"`),route);
+  assert.ok(head.includes(`property="og:description" content="${description}"`),route);
+  assert.ok(head.includes(`name="twitter:description" content="${description}"`),route);
+ }
+}
 if(!(await readFile(join(root,'404.html'),'utf8')).includes('<meta name="robots" content="noindex"/>'))throw Error('404 page must not be indexed');
 console.log('Launch metadata, sitemap and restricted-file checks passed.');
+
