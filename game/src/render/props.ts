@@ -1,7 +1,11 @@
 // Team flags, pickups and particle effects.
 import * as THREE from 'three';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PickupInfo } from '../shared/protocol';
 import type { World } from '../shared/world';
+import { loadModel } from './assets';
+import { propParts } from './decor';
 import { beamTexture, flagTexture, radialTexture } from './textures';
 
 // ---------------------------------------------------------------------------
@@ -13,12 +17,18 @@ export class FlagView {
   private base: Float32Array;
   private t = Math.random() * 10;
   constructor(public team: number) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.3, 6), new THREE.MeshLambertMaterial({ color: '#d8d2c4' }));
-    pole.position.y = 1.15;
-    this.group.add(pole);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshLambertMaterial({ color: '#e8c05a' }));
-    tip.position.y = 2.32;
-    this.group.add(tip);
+    this.group.name = 'flag';
+    // pole and gilt tip as one vertex-coloured mesh: one draw call
+    const paint = (g: THREE.BufferGeometry, hex: string) => {
+      const c = new THREE.Color(hex);
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).map((_, i) => (i % 3 === 0 ? c.r : i % 3 === 1 ? c.g : c.b)), 3));
+      return g;
+    };
+    const staff = mergeGeometries([
+      paint(new THREE.CylinderGeometry(0.03, 0.03, 2.3, 6).translate(0, 1.15, 0), '#d8d2c4'),
+      paint(new THREE.SphereGeometry(0.06, 8, 6).translate(0, 2.32, 0), '#e8c05a'),
+    ]);
+    this.group.add(new THREE.Mesh(staff, new THREE.MeshLambertMaterial({ vertexColors: true })));
     const geo = new THREE.PlaneGeometry(1.15, 0.72, 14, 6);
     geo.translate(0.575, 0, 0);
     this.base = (geo.attributes.position.array as Float32Array).slice();
@@ -48,16 +58,194 @@ export class FlagView {
 // Pickups
 
 const KIND_COLOR: Record<string, string> = { w: '#3fb6ff', e: '#ff9b1f', s: '#ffd24a' };
+const KIND_MODEL: Record<string, string> = { w: 'pickup_water', e: 'pickup_electro', s: 'pickup_plate' };
+const modelMats = new Map<string, THREE.Material>();
+
+/** Vertex-coloured, with a faint glow in the pickup's colour so it pops off the trail. */
+function pickupMaterial(k: string): THREE.Material {
+  let m = modelMats.get(k);
+  if (!m) {
+    m = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color(KIND_COLOR[k]).multiplyScalar(k === 's' ? 0.32 : 0.22) });
+    modelMats.set(k, m);
+  }
+  return m;
+}
+
+const _pm = new THREE.Matrix4();
+const _pm2 = new THREE.Matrix4();
+const _pq = new THREE.Quaternion();
+const _pp = new THREE.Vector3();
+const _ps = new THREE.Vector3();
+const _pe = new THREE.Euler();
+const _view = new THREE.Frustum();
+const _bound = new THREE.Sphere();
+
+/** Empty InstancedMesh with room for `capacity`, never frustum-culled (its instances span the course). */
+function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, capacity: number, name: string): THREE.InstancedMesh {
+  const im = new THREE.InstancedMesh(geo, mat, Math.max(1, capacity));
+  im.count = 0;
+  im.frustumCulled = false;
+  im.name = name;
+  return im;
+}
+
+const KIND_COLOR_LINEAR: Record<string, THREE.Color> = Object.fromEntries(Object.entries(KIND_COLOR).map(([k, c]) => [k, new THREE.Color(c)]));
+
+/**
+ * Every pickup's ground ring, light beam and item drawn as instanced meshes: a handful of draw
+ * calls however many pickups are in view. Each PickupView owns one slot in each mesh.
+ */
+export class PickupBatch {
+  readonly group = new THREE.Group();
+  readonly rings: THREE.InstancedMesh;
+  /** Water and electrolyte beams: short, and they fade into the fog. */
+  readonly beams: THREE.InstancedMesh;
+  /** Plate beacons: tall, and seen through the fog from across the course. */
+  readonly beacons: THREE.InstancedMesh;
+  /** Per kind, the item's parts once props.glb is in: the mesh and the part's place in the item. */
+  readonly items = new Map<string, { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[]>();
+  private views: PickupView[] = [];
+  private disposed = false;
+  private counts = { rings: 0, beams: 0, beacons: 0 };
+  private itemCounts = new Map<string, number>();
+
+  constructor(private readonly capacity: number) {
+    this.group.name = 'pickups';
+    // flat on the ground: one face in view, so one pass draws it (double-sided transparent
+    // materials otherwise draw twice)
+    this.rings = instanced(
+      new THREE.RingGeometry(0.55, 0.85, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
+      capacity,
+      'pickup_rings',
+    );
+    // a unit open cylinder standing on its foot, scaled per kind
+    const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).translate(0, 0.5, 0);
+    // additive: back and front faces add up the same in one pass as in two
+    const beamMat = (opacity: number, fog: boolean) =>
+      new THREE.MeshBasicMaterial({ map: beamTexture(), transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, fog });
+    this.beams = instanced(beamGeo, beamMat(0.55, true), capacity, 'pickup_beams');
+    this.beacons = instanced(beamGeo, beamMat(0.75, false), capacity, 'pickup_beacons');
+    this.group.add(this.rings, this.beams, this.beacons);
+    void loadModel('props').then((g) => g && this.useModel(g));
+  }
+
+  add(view: PickupView) {
+    if (this.views.length >= this.capacity) throw new Error('PickupBatch is full');
+    this.views.push(view);
+  }
+
+  /**
+   * Animate every pickup and pack the ones on the field and in view into the instanced meshes:
+   * only those are drawn (a hidden instance would still count its triangles). Call it after the
+   * camera has moved for the frame.
+   */
+  update(dt: number, t: number, camera: THREE.Camera) {
+    camera.updateMatrixWorld();
+    _view.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const n = this.counts;
+    n.rings = n.beams = n.beacons = 0;
+    const items = this.itemCounts;
+    items.clear();
+    for (const v of this.views) {
+      const f = v.update(dt, t);
+      if (!f) continue;
+      const k = v.info.k;
+      // the 3 m margin keeps the long shadow (low sun) of an item just outside the view
+      const g = v.group.position;
+      _bound.center.set(g.x, g.y + (k === 's' ? 20 : 1.6), g.z);
+      _bound.radius = k === 's' ? 21 : 2 + 3;
+      if (!_view.intersectsSphere(_bound)) continue;
+      const color = KIND_COLOR_LINEAR[k];
+      this.rings.setMatrixAt(n.rings, f.ring);
+      this.rings.setColorAt(n.rings++, color);
+      const beams = k === 's' ? this.beacons : this.beams;
+      const bi = k === 's' ? n.beacons++ : n.beams++;
+      beams.setMatrixAt(bi, f.beam);
+      beams.setColorAt(bi, color);
+      const parts = f.item && this.items.get(k);
+      if (parts) {
+        const ii = items.get(k) ?? 0;
+        for (const p of parts) p.mesh.setMatrixAt(ii, _pm2.multiplyMatrices(f.item!, p.local));
+        items.set(k, ii + 1);
+      }
+    }
+    const done = (im: THREE.InstancedMesh, count: number) => {
+      im.count = count;
+      // an empty batch draws nothing, but would still set up its program every frame
+      im.visible = count > 0;
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    };
+    done(this.rings, n.rings);
+    done(this.beams, n.beams);
+    done(this.beacons, n.beacons);
+    for (const [k, parts] of this.items) for (const p of parts) done(p.mesh, items.get(k) ?? 0);
+  }
+
+  dispose() {
+    this.disposed = true;
+    for (const im of [this.rings, this.beams, this.beacons]) {
+      (im.material as THREE.MeshBasicMaterial).map?.dispose();
+      (im.material as THREE.Material).dispose();
+      im.dispose();
+    }
+    this.rings.geometry.dispose();
+    this.beams.geometry.dispose();
+    // item geometry and materials are shared (props.glb, pickupMaterial): only the instance buffers go
+    for (const parts of this.items.values()) for (const p of parts) p.mesh.dispose();
+  }
+
+  /** Swap every pickup's procedural item for the Blender-built one (game/art/blender/build_props.py). */
+  private useModel(gltf: GLTF) {
+    if (this.disposed) return;
+    for (const [k, name] of Object.entries(KIND_MODEL)) {
+      const parts = propParts(gltf, name);
+      if (!parts.length) continue;
+      const box = new THREE.Box3();
+      for (const p of parts) {
+        if (!p.geometry.boundingBox) p.geometry.computeBoundingBox();
+        box.union(p.geometry.boundingBox!.clone().applyMatrix4(p.matrix));
+      }
+      // centred on the bob point; the plate stands up like a wheel
+      const centre = box.getCenter(new THREE.Vector3()).negate();
+      const holder = new THREE.Matrix4().makeRotationX(k === 's' ? Math.PI / 2 : 0).multiply(new THREE.Matrix4().makeTranslation(centre));
+      this.items.set(
+        k,
+        parts.map((p) => {
+          const mesh = instanced(p.geometry, pickupMaterial(k), this.capacity, `pickup_${k}`);
+          mesh.castShadow = true;
+          this.group.add(mesh);
+          return { mesh, local: holder.clone().multiply(p.matrix) };
+        }),
+      );
+    }
+    for (const v of this.views) v.dropFallback();
+  }
+}
+
+/** Where a pickup's instances go this frame (scratch matrices, valid until the next update). */
+interface PickupFrame {
+  ring: THREE.Matrix4;
+  beam: THREE.Matrix4;
+  /** null while the procedural item is showing */
+  item: THREE.Matrix4 | null;
+}
+const _frame: PickupFrame = { ring: new THREE.Matrix4(), beam: new THREE.Matrix4(), item: null };
+const _itemM = new THREE.Matrix4();
 
 export class PickupView {
+  /** Holds the procedural item until the Blender-built one arrives. */
   readonly group = new THREE.Group();
-  private item: THREE.Group;
-  private beam: THREE.Mesh;
-  private ring: THREE.Mesh;
+  private item: THREE.Group | null;
   active = true;
   private appear = 1;
-  constructor(public info: PickupInfo, world: World) {
-    const color = KIND_COLOR[info.k];
+  constructor(
+    public info: PickupInfo,
+    world: World,
+    batch: PickupBatch,
+  ) {
+    this.group.name = `pickup_${info.k}`;
     this.item = new THREE.Group();
     if (info.k === 'w') {
       const body = new THREE.Mesh(
@@ -87,30 +275,22 @@ export class PickupView {
     }
     this.item.traverse((o) => ((o as THREE.Mesh).castShadow = true));
     this.group.add(this.item);
-    const beamH = info.k === 's' ? 40 : 3.2;
-    this.beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(info.k === 's' ? 0.9 : 0.42, info.k === 's' ? 0.9 : 0.42, beamH, 12, 1, true),
-      new THREE.MeshBasicMaterial({
-        map: beamTexture(),
-        color,
-        transparent: true,
-        opacity: info.k === 's' ? 0.75 : 0.55,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        fog: info.k !== 's',
-      }),
-    );
-    this.beam.position.y = beamH / 2;
-    this.group.add(this.beam);
-    this.ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.55, 0.85, 24),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }),
-    );
-    this.ring.rotation.x = -Math.PI / 2;
-    this.ring.position.y = 0.08;
-    this.group.add(this.ring);
     this.group.position.set(info.x, world.heightAt(info.x, info.z), info.z);
+    batch.add(this);
+    if (batch.items.size) this.dropFallback();
+  }
+
+  /** The instanced Blender-built item has arrived: retire the procedural one. */
+  dropFallback() {
+    if (!this.item) return;
+    this.item.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    });
+    this.group.remove(this.item);
+    this.item = null;
   }
 
   setActive(on: boolean) {
@@ -118,17 +298,27 @@ export class PickupView {
     this.active = on;
   }
 
-  update(dt: number, t: number) {
+  /** Advance the bob and spin; where its instances go, or null while it is off the field. Called by PickupBatch. */
+  update(dt: number, t: number): PickupFrame | null {
+    const k = this.info.k;
     this.appear = Math.min(1, this.appear + dt * 2.5);
-    const vis = this.active;
-    this.group.visible = vis;
-    if (!vis) return;
-    const s = this.appear * (this.info.k === 's' ? 1.25 : 1);
-    this.item.scale.setScalar(s);
-    this.item.position.y = 1.05 + Math.sin(t * 2.4 + this.info.id) * 0.16;
-    this.item.rotation.y = t * (this.info.k === 's' ? 2.4 : 1.6);
-    const p = 0.5 + 0.5 * Math.sin(t * 3 + this.info.id);
-    this.ring.scale.setScalar(0.9 + p * 0.25);
+    this.group.visible = this.active;
+    if (!this.active) return null;
+    const g = this.group.position;
+    const s = this.appear * (k === 's' ? 1.25 : 1);
+    const y = 1.05 + Math.sin(t * 2.4 + this.info.id) * 0.16;
+    const spin = t * (k === 's' ? 2.4 : 1.6);
+    if (this.item) {
+      this.item.scale.setScalar(s);
+      this.item.position.y = y;
+      this.item.rotation.y = spin;
+      _frame.item = null;
+    } else _frame.item = _itemM.compose(_pp.set(g.x, g.y + y, g.z), _pq.setFromEuler(_pe.set(0, spin, 0)), _ps.setScalar(s));
+    const pulse = 0.5 + 0.5 * Math.sin(t * 3 + this.info.id);
+    _frame.ring.compose(_pp.set(g.x, g.y + 0.08, g.z), _pq.identity(), _ps.setScalar(0.9 + pulse * 0.25));
+    const r = k === 's' ? 0.9 : 0.42;
+    _frame.beam.compose(_pp.set(g.x, g.y, g.z), _pq.identity(), _ps.set(r, k === 's' ? 40 : 3.2, r));
+    return _frame;
   }
 }
 

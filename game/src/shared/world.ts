@@ -254,7 +254,8 @@ export class World {
     return -this.half + i * this.cell;
   }
 
-  private streamDist(x: number, z: number): number {
+  /** Distance to the nearest stream centre line. */
+  streamDist(x: number, z: number): number {
     let best = 999;
     for (const st of STREAMS) {
       for (let i = 0; i < st.length - 1; i++) {

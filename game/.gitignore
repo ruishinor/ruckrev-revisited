@@ -2,3 +2,5 @@ node_modules/
 dist/
 .vercel/
 *.log
+# raw Blender exports; shipped files are written to public/models by art/optimize.mjs
+art/build/

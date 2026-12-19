@@ -55,10 +55,10 @@ export class Controls {
     this.root.innerHTML = `
       <div class="joy-zone" data-z="joy"></div>
       <div class="cam-zone" data-z="cam"></div>
-      <div class="joy-hint">MOVE<br/>push past ring<br/>= RUN LOCK</div>
+      <div class="joy-hint">MOVE<br/>push past ring<br/>= MARCH LOCK</div>
       <div class="joy"><div class="lockring"></div><div class="knob">${ICON.lock}</div></div>
       <div class="tbtns">
-        <button class="tbtn sprint" data-b="sprint" aria-label="Sprint">${ICON.run}<span>SPRINT</span></button>
+        <button class="tbtn sprint" data-b="sprint" aria-label="Ruck shuffle">${ICON.run}<span>SHUFFLE</span></button>
         <button class="tbtn carry off" data-b="carry" aria-label="Buddy carry">${ICON.carry}<span>CARRY</span></button>
         <button class="tbtn pass hidden" data-b="pass" aria-label="Pass flag">${ICON.flag}<span>PASS</span></button>
         <button class="tbtn fix hidden" data-b="fix" aria-label="Tape feet">${ICON.tape}<span>TAPE</span><i class="ring"></i></button>
@@ -171,7 +171,6 @@ export class Controls {
     if (this.runLock === on) return;
     this.runLock = on;
     this.joy.classList.toggle('locked', on);
-    this.btn.sprint.classList.toggle('lock', on);
     if (on) {
       haptic([10, 40, 20]);
       sfx.click();
@@ -258,7 +257,7 @@ export class Controls {
       y += this.joyY;
     }
     if (this.runLock && this.joyId === null) {
-      // auto-run forward; steer with A/D or camera swipe
+      // auto-march forward; steer with A/D or camera swipe
       y = Math.max(y, 1);
     }
     const l = Math.hypot(x, y);
@@ -268,7 +267,8 @@ export class Controls {
     }
     this.moveX = x;
     this.moveY = y;
-    this.sprintHeld = k.has('shift') || this.sprintBtnHeld || this.runLock;
+    // march lock holds a steady march; the shuffle is always a deliberate, held burst
+    this.sprintHeld = k.has('shift') || this.sprintBtnHeld;
     this.fixHeld = k.has('f') || k.has(' ') || this.fixBtnHeld;
   }
 

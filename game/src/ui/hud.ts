@@ -98,7 +98,7 @@ export class Hud {
         <div class="hud-stats"></div>
       </div>
       <div class="hud-tip hidden"></div>
-      <div class="hud-keys hidden"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Shift</kbd> sprint<br/><kbd>R</kbd> run lock · <kbd>E</kbd> buddy carry<br/><kbd>Q</kbd> pass flag · hold <kbd>F</kbd> tape feet<br/>drag mouse to look · <kbd>Esc</kbd> menu</div>
+      <div class="hud-keys hidden"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Shift</kbd> shuffle<br/><kbd>R</kbd> march lock · <kbd>E</kbd> buddy carry<br/><kbd>Q</kbd> pass flag · hold <kbd>F</kbd> tape feet<br/>drag mouse to look · <kbd>Esc</kbd> menu</div>
       <div class="hud-spectate hidden"></div>
       <div class="hud-count hidden"></div>
       <div class="hud-popups"></div>`;
@@ -284,12 +284,27 @@ export class Hud {
   }
 
   feed(text: string, color = '#ffffff') {
+    // A repeat of the newest line bumps a count on it instead of stacking copies.
+    const last = this.feedEl.lastElementChild as HTMLElement | null;
+    if (last && last.dataset.text === text && last.style.opacity !== '0') {
+      const n = Number(last.dataset.n || 1) + 1;
+      last.dataset.n = String(n);
+      last.textContent = `${text} ×${n}`;
+      window.clearTimeout(Number(last.dataset.timer));
+      last.dataset.timer = String(this.fadeLater(last));
+      return;
+    }
     const el = document.createElement('div');
     el.style.color = color;
     el.textContent = text;
+    el.dataset.text = text;
     this.feedEl.appendChild(el);
     while (this.feedEl.childElementCount > 4) this.feedEl.firstElementChild?.remove();
-    window.setTimeout(() => {
+    el.dataset.timer = String(this.fadeLater(el));
+  }
+
+  private fadeLater(el: HTMLElement) {
+    return window.setTimeout(() => {
       el.style.opacity = '0';
       window.setTimeout(() => el.remove(), 500);
     }, 3800);
@@ -311,7 +326,7 @@ export class Hud {
     }
     this.cadreEl.classList.remove('hidden');
     this.cadreEl.classList.toggle('done', done);
-    const pct = Math.max(0, Math.min(100, (left / 25) * 100));
+    const pct = Math.max(0, Math.min(100, (left / (c.dur || 25)) * 100));
     this.cadreEl.innerHTML = `${esc(done ? '✔ ORDER COMPLETE' : c.text)}<div class="bar"><i style="width:${pct}%"></i></div>`;
   }
 

@@ -3,12 +3,14 @@
 A free 3D browser game for [RuckingRevolution.org](https://ruckingrevolution.org) that teaches rucking while you play. Phone and desktop, no download, solo or with friends from a shared link.
 
 - **Score = pack weight × distance** (pound-miles or kilogram-kilometres), 4-minute rounds.
+- **Real rucking, not running:** the default gait is a 15:00 min/mile march (the US Army 12-miles-in-3-hours standard) and the ruck shuffle (about 12:00 min/mile) is for short bursts; a long shuffle breaks form. One real second is one trail minute, so a round is a 4-hour ruck and the on-screen speed matches the pace on the HUD.
 - Pick 10 / 20 / 30 / 45 lb (5 / 10 / 15 / 20 kg) before every round: heavier scores more per mile but drains stamina faster.
 - Sand, mud, water and hills slow you. Water restores stamina, electrolytes halve the drain, gold plates double points.
 - Hotspots become blisters unless you stop and tape them. Wet feet blister faster.
 - The team flag must never touch the ground. Pass it, catch it, or everyone does burpees.
 - Buddy carry a bonked or struggling teammate: their body weight counts for your score.
-- Streak multipliers, cadre orders mid-round and a ×2 final push in the last 30 seconds.
+- Streak multipliers, cadre orders mid-round (including a one-mile time hack) and a ×2 final push in the last 30 seconds.
+- Packs modelled on real rucks, unbranded: GORUCK-style slab rucks, a YOMP-style ruck and the classic ALICE pack, one per weight class.
 - Shareable result card with score, placing, rank tier and Rucking Revolution branding.
 - Email gate before the first match (name, email, unchecked marketing consent, privacy note).
 
@@ -67,7 +69,9 @@ Project settings: root directory `game`, framework Vite (see `vercel.json` for b
 | `src/render/` | Three.js scene, terrain, characters, props, particles, camera |
 | `src/game/match.ts` | Client match: local movement, interpolation, events, feedback |
 | `src/ui/` | HUD, touch and keyboard controls, menus, result card |
-| `src/audio/sfx.ts` | All sound and music, synthesized with WebAudio (no audio files) |
+| `src/audio/` | All sound and music, synthesized with WebAudio (no audio files): `library.ts` is the catalogue, `engine.ts` the buses and generated textures, `sfx.ts` what the game calls, `scene.ts` what is around the listener |
+| `soundboard/` | The sound review page: `npm run soundboard` builds it into `soundboard/dist` with the game's own audio code |
+| `art/` | The Blender asset pipeline and the style guide (`art/STYLE.md`, sound included) |
 | `api/` | Sign-up endpoint and admin export (Vercel Functions) |
 | `server/` | Optional dedicated WebSocket game server |
 

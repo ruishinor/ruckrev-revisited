@@ -1,6 +1,8 @@
 // Client-side match: local movement (client-authoritative), interpolation of
 // everyone else, and all the feedback (sound, popups, banners, camera).
 import * as THREE from 'three';
+import { cheerFrom, effortFrom, fatigueFrom, heartFrom, smoothEffort } from '../audio/library';
+import { audioScene } from '../audio/scene';
 import { haptic, sfx } from '../audio/sfx';
 import type { Net } from '../net/net';
 import {
@@ -10,7 +12,11 @@ import {
   FLAG_FALL_SECONDS,
   FLAG_PASS_RADIUS,
   FLAG_SCORE_MUL,
+  HACK_MILES,
   HOST_TICK_HZ,
+  KM_PER_MI,
+  MI_PER_UNIT,
+  SHUFFLE_FORM_SECONDS,
   STREAK_STEP_BONUS,
   TEAM_COLORS,
   TEAM_NAMES,
@@ -18,7 +24,7 @@ import {
 } from '../shared/constants';
 import { distIn, fmtInt, fmtPace, packLabel, paceUnit, scoreIn, scoreUnit } from '../shared/format';
 import { angleDelta, dist2 } from '../shared/math';
-import { type Mover, makeMover, stepMover } from '../shared/physics';
+import { MAX_SPEED, type Mover, makeMover, stepMover } from '../shared/physics';
 import {
   C_BONK,
   C_FIXING,
@@ -45,7 +51,8 @@ import {
   type StartPlayer,
 } from '../shared/protocol';
 import { Ter, type World } from '../shared/world';
-import { FlagView, PickupView } from '../render/props';
+import { FlagView, PickupBatch, PickupView } from '../render/props';
+import { preloadRuckers } from '../render/assets';
 import { type Pose, RuckerView } from '../render/rucker';
 import type { GameRenderer } from '../render/scene';
 import type { Controls } from '../ui/controls';
@@ -103,14 +110,16 @@ export interface MatchOptions {
 }
 
 const LOCAL_TIPS: Record<string, string> = {
-  start: '<b>Ruck the loop.</b> Every step scores <b>pack weight × distance</b>. Sprint burns stamina fast. Walking is sustainable.',
+  start: '<b>Ruck the loop.</b> Every step scores <b>pack weight × distance</b>. A steady march is sustainable; the ruck shuffle is for short bursts.',
   hot: '<b>HOTSPOT!</b> Stop and hold <b>TAPE</b> (F) for 1 second, or it turns into a blister. Real rule: deal with hotspots early.',
   low: '<b>Stamina low.</b> Walk, stand still for a moment, or grab water <b>💧</b>. At zero you <b>bonk</b> and lose your streak.',
   flag: '<b>You carry the team flag: ×1.3 points.</b> It must never touch the ground. Pass it (Q) to a teammate before you run dry.',
   wet: '<b>Wet feet blister faster.</b> On a real ruck, change socks after water crossings and tape hotspots early.',
   sand: '<b>Sand and mud are slow and costly.</b> The firm ground beside the trail is sometimes the smarter line.',
   carry: '<b>A teammate is struggling.</b> Get close and press <b>CARRY</b> (E). Their body weight counts for <b>your</b> score.',
-  hill: '<b>Heartbreak Hill.</b> Shorten your stride and keep a steady pace. Sprinting uphill drains you fast.',
+  hill: '<b>Heartbreak Hill.</b> Shorten your stride and keep a steady pace. Shuffling uphill drains you fast.',
+  shuffle: '<b>Ruck shuffle.</b> Short, quick steps, feet low, a slight forward lean. Use it in bursts: running under load pounds your knees and ankles.',
+  form: '<b>Form breaking.</b> A long shuffle costs more with every step. March a few seconds, then go again.',
 };
 
 export class Match {
@@ -128,6 +137,7 @@ export class Match {
   private myFlags = 0;
   private flags: { view: FlagView; data: SnapFlag | null; parent: number }[] = [];
   private pickups = new Map<number, PickupView>();
+  private pickupBatch: PickupBatch | null = null;
   private pkActive = '';
   private time = 0;
   private snapTm = 0;
@@ -139,8 +149,12 @@ export class Match {
   private frozenT = 0;
   private myDist = 0;
   private lastPlace = 0;
+  private overtakeAt = -99;
+  private leadAt = -99;
   private cadreState: CadreState | null = null;
   private cadreDoneLocal = false;
+  /** myDist when the current time hack began. */
+  private hackFrom = 0;
   private finalPush = false;
   private stepAcc = 0;
   private fxAcc = 0;
@@ -155,6 +169,13 @@ export class Match {
   ended = false;
   private tmpV = new THREE.Vector3();
   private lastTer: Ter = Ter.TRAIL;
+  /** pack plus any buddy being carried, for footsteps */
+  private loadLb = 0;
+  /** 0..1 of a flat-out sprint */
+  private speed01 = 0;
+  /** smoothed effort for breathing: rises fast, recovers slowly */
+  private effortS = 0;
+  private burpeeT = 0;
 
   constructor(o: MatchOptions) {
     this.world = o.world;
@@ -172,14 +193,17 @@ export class Match {
     this.cdEnd = performance.now() / 1000 + o.start.cd;
     const meInfo = o.start.players.find((p) => p.n === this.me)!;
     this.mover = makeMover(meInfo.x, meInfo.z, meInfo.h, this.world);
+    // the local player's model first, then everyone else's
+    preloadRuckers([meInfo.skin, ...o.start.players.filter((p) => p.n !== this.me).map((p) => p.skin)]);
     for (const p of o.start.players) {
       const isMe = p.n === this.me;
       const tagSub = `${packLabel(p.unit, p.w)}${p.bot ? ' · BOT' : ''}`;
-      const view = new RuckerView(p.name, p.team, p.skin, p.lb, !isMe, tagSub);
+      const view = new RuckerView(p.name, p.team, p.skin, p.lb, !isMe, tagSub, this.r.decals);
       view.root.position.set(p.x, this.world.groundAt(p.x, p.z), p.z);
       view.root.rotation.order = 'YXZ';
       view.root.rotation.y = p.h;
       this.r.dynamic.add(view.root);
+      if (isMe) view.onStep = () => this.footStep();
       this.players.set(p.n, {
         info: p,
         view,
@@ -206,8 +230,10 @@ export class Match {
       this.r.dynamic.add(view.group);
       this.flags.push({ view, data: null, parent: -2 });
     }
+    this.pickupBatch = new PickupBatch(o.start.pk.length);
+    this.r.dynamic.add(this.pickupBatch.group);
     for (const k of o.start.pk) {
-      const v = new PickupView(k, this.world);
+      const v = new PickupView(k, this.world, this.pickupBatch);
       v.setActive(k.k !== 's');
       this.pickups.set(k.id, v);
       this.r.dynamic.add(v.group);
@@ -222,7 +248,7 @@ export class Match {
     this.controls.onRunLock = (on) => {
       if (on) {
         this.r.snapBehindSoft(this.mover.heading);
-        this.hud.feed('RUN LOCK ON: steer by dragging the view', '#ffd24a');
+        this.hud.feed('MARCH LOCK ON: steer by dragging the view', '#ffd24a');
       }
     };
     sfx.startMusic();
@@ -356,6 +382,7 @@ export class Match {
           const color = e.kind === 'w' ? '#3fb6ff' : e.kind === 'e' ? '#ff9b1f' : '#ffd24a';
           this.r.fx.burst(v.info.x, this.world.heightAt(v.info.x, v.info.z) + 1.1, v.info.z, color, e.n === me ? 34 : 14);
         }
+        if (e.kind !== 's') this.players.get(e.n)?.view.drink();
         if (e.n !== me) {
           if (e.kind === 's') hud.feed(`${this.nameOf(e.n)} grabbed a golden plate!`, '#ffd24a');
           break;
@@ -455,7 +482,7 @@ export class Match {
         break;
       case 'fpass':
         if (e.to === me) {
-          sfx.carry();
+          sfx.flagPass();
           hud.banner('YOU HAVE THE FLAG', `×${FLAG_SCORE_MUL} points · Never let it touch the ground`, '#ff6b5e');
           this.showTip('flag');
         } else if (e.from === me) hud.feed(`Flag passed to ${this.nameOf(e.to)}`);
@@ -487,14 +514,15 @@ export class Match {
       case 'cadre':
         this.cadreState = e.c;
         this.cadreDoneLocal = false;
-        sfx.finalPush();
+        this.hackFrom = this.myDist;
+        sfx.cadre();
         haptic([30, 30, 30]);
-        hud.banner(e.c.type === 'gold' ? 'GOLD RUSH!' : e.c.type === 'huddle' ? 'TEAM HUDDLE!' : 'CADRE ORDER!', '', '#ffd24a');
+        hud.banner(e.c.type === 'gold' ? 'GOLD RUSH!' : e.c.type === 'huddle' ? 'TEAM HUDDLE!' : 'TIME HACK!', '', '#ffd24a');
         break;
       case 'cwin':
         if (e.n === me) {
           this.cadreDoneLocal = true;
-          sfx.lap();
+          sfx.cadreDone();
           hud.banner('ORDER COMPLETE', `${this.fmtB(e.b)} ${scoreUnit(this.unit)}`, '#8ff0a8');
           this.pop(this.fmtB(e.b), '#8ff0a8');
         }
@@ -580,23 +608,28 @@ export class Match {
     const partner = me.partner >= 0 ? this.players.get(me.partner) : undefined;
     const carriedLb = carrying && partner ? BUDDY_BODY_LB + partner.info.lb : 0;
     const wasBonk = this.mover.bonkT > 0;
-    const res = stepMover(
-      this.mover,
-      {
-        packLb: me.info.lb,
-        extraLb: carriedLb,
-        blister,
-        flag: hasFlag,
-        carrying,
-        electro: (flags & F_ELECTRO) !== 0,
-        frozen: frozen || !this.started,
-        carried,
-        fixing,
-      },
-      { x: ix, z: iz, sprint: this.controls.sprintHeld },
-      Math.min(dt, 0.05),
-      W,
-    );
+    const mods = {
+      packLb: me.info.lb,
+      extraLb: carriedLb,
+      blister,
+      flag: hasFlag,
+      carrying,
+      electro: (flags & F_ELECTRO) !== 0,
+      frozen: frozen || !this.started,
+      carried,
+      fixing,
+    };
+    const intent = { x: ix, z: iz, sprint: this.controls.sprintHeld };
+    // Fixed substeps of at most 50 ms, so a slow frame still covers its real time: the
+    // bots, stepped by the host's timer, always do, and a struggling phone must keep up.
+    const res = { moved: 0, bonked: false };
+    for (let left = dt; left > 1e-4; left -= 0.05) {
+      const r = stepMover(this.mover, mods, intent, Math.min(left, 0.05), W);
+      res.moved += r.moved;
+      res.bonked ||= r.bonked;
+    }
+    this.loadLb = me.info.lb + carriedLb;
+    this.speed01 = Math.min(1, this.mover.speed / MAX_SPEED);
     if (carried && partner) {
       this.mover.x = partner.rx;
       this.mover.z = partner.rz;
@@ -621,6 +654,8 @@ export class Match {
       this.lastTer = ter;
     }
     if (this.mover.grade > 0.18 && this.mover.moving) this.showTip('hill');
+    if (this.mover.sprinting && this.started) this.showTip('shuffle');
+    if (this.mover.shuffleT > SHUFFLE_FORM_SECONDS) this.showTip('form');
 
     // send state
     this.sendAcc += dt;
@@ -669,7 +704,8 @@ export class Match {
       p.rv = a.v + (b.v - a.v) * t;
       p.ry = W.groundAt(p.rx, p.rz);
     }
-    // carried players ride on their carrier's shoulders
+    // everyone on their feet first; carried players then ride on their carrier's shoulders
+    const riders: [RuckerView, RuckerView][] = [];
     for (const [, p] of this.players) {
       const v = p.view;
       if (p.flags & F_GONE) {
@@ -681,10 +717,7 @@ export class Match {
       if (pf & F_CARRIED && p.partner >= 0) {
         const c = this.players.get(p.partner);
         if (c) {
-          const h = c.rh;
-          v.root.position.set(c.rx + Math.cos(h) * 0.95, c.ry + 1.62, c.rz - Math.sin(h) * 0.95);
-          v.root.rotation.set(0, h, Math.PI / 2);
-          v.animate(dt, 0, false, 'carried', 0);
+          riders.push([c.view, v]);
           continue;
         }
       }
@@ -697,10 +730,16 @@ export class Match {
       else if (isMe ? this.mover.bonkT > 0 : pf & F_BONK) pose = 'bonk';
       else if (pf & F_CARRYING) pose = 'carry';
       const sprint = isMe ? this.mover.sprinting : (pf & F_SPRINT) !== 0;
-      v.animate(dt, p.rv, sprint, pose, isMe ? this.mover.grade : 0);
+      const stamina = isMe ? this.mover.stamina : p.stamina;
+      v.animate(dt, p.rv, sprint, pose, isMe ? this.mover.grade : this.gradeAlong(p.rx, p.rz, p.rh), {
+        // tiredness only shows once the tank is getting low
+        fatigue: Math.min(1, Math.max(0, (60 - stamina) / 60)),
+        limp: pf & F_BLISTER ? 0.8 : pf & F_HOTSPOT ? 0.25 : 0,
+      });
       const surge = (pf & F_SURGE) !== 0;
       v.setGlow(surge ? '#ffd24a' : TEAM_COLORS[p.info.team], surge ? 0.8 : pf & F_FLAG ? 0.45 : sprint ? 0.25 : 0);
     }
+    for (const [carrier, rider] of riders) carrier.placeRider(rider, dt);
 
     // flags
     for (const f of this.flags) {
@@ -732,9 +771,8 @@ export class Match {
       }
     }
 
-    // pickups
+    // pickups (the batch itself is packed once the camera has moved, below)
     for (const v of this.pickups.values()) {
-      v.update(dt, this.clock);
       if (v.active && v.info.k === 's' && Math.random() < dt * 8) {
         this.r.fx.sparkle(v.info.x + (Math.random() - 0.5), W.heightAt(v.info.x, v.info.z) + 1 + Math.random(), v.info.z + (Math.random() - 0.5));
       }
@@ -742,11 +780,13 @@ export class Match {
 
     // footsteps and dust
     if (this.mover.moving && !carried && this.started) {
-      this.stepAcc += dt * this.mover.speed;
-      if (this.stepAcc > 2.4) {
-        this.stepAcc = 0;
-        sfx.step(ter, this.mover.sprinting);
-        if (ter === Ter.WATER || ter === Ter.MUD) this.r.fx.splash(this.mover.x, this.mover.y, this.mover.z, ter === Ter.MUD);
+      // the detailed body reports its own foot strikes (footStep); the low-poly one doesn't
+      if (!me.view.detailed) {
+        this.stepAcc += dt * this.mover.speed;
+        if (this.stepAcc > 2.4) {
+          this.stepAcc = 0;
+          this.footStep();
+        }
       }
       this.fxAcc += dt;
       if (this.mover.sprinting && this.fxAcc > 0.06) {
@@ -764,13 +804,15 @@ export class Match {
     if (carried && partner) this.tmpV.set(partner.rx, partner.ry, partner.rz);
     this.r.follow(this.tmpV, this.mover.heading, this.mover.speed, dt, this.mover.sprinting, boost);
     const nextCp = me.cpNext;
-    this.r.worldView.update(dt, this.clock, nextCp, this.r.camera);
+    this.r.worldView.update(dt, this.clock, nextCp, this.r.camera, this.tmpV);
+    this.pickupBatch?.update(dt, this.clock, this.r.camera);
 
     // --- HUD
     this.hud.tick(dt);
     this.hud.setScore(me.score);
     this.hud.setStamina(this.mover.stamina);
-    sfx.heartbeat(dt, this.started && this.mover.stamina < 20 ? (20 - this.mover.stamina) / 20 : 0);
+    sfx.heartbeat(dt, this.started ? heartFrom(this.mover.stamina) : 0);
+    this.updateSound(dt, { carried, frozen, hasFlag });
     const chips: { cls: string; text: string }[] = [];
     if (me.streak > 0) chips.push({ cls: 'streak', text: `STREAK ×${(1 + STREAK_STEP_BONUS * me.streak).toFixed(2).replace(/0$/, '')}` });
     if (hasFlag) chips.push({ cls: 'flag', text: `FLAG ×${FLAG_SCORE_MUL}` });
@@ -781,6 +823,7 @@ export class Match {
     const extra: { cls: string; html: string }[] = [];
     if (carried) extra.push({ cls: 'wet', html: `${ICON.carry}BEING CARRIED · RECOVERING` });
     if (frozen) extra.push({ cls: 'hot', html: `${ICON.flag}BURPEES!` });
+    if (this.mover.sprinting && this.mover.shuffleT > SHUFFLE_FORM_SECONDS) extra.push({ cls: 'hot', html: `${ICON.run}FORM BREAKING · EASE TO A MARCH` });
     this.hud.setStatus(
       { hotT: me.hotT, hotspot, blister, electro: (flags & F_ELECTRO) !== 0, wet: (flags & F_WET) !== 0, fixing },
       extra,
@@ -815,7 +858,15 @@ export class Match {
     // cadre
     if (this.cadreState) {
       const leftC = this.cadreState.ends - this.time;
-      this.hud.cadre(this.cadreState, leftC, this.cadreDoneLocal);
+      let c = this.cadreState;
+      if (c.type === 'race') {
+        // count the time hack down in the player's own units
+        const togo = Math.max(0, HACK_MILES / MI_PER_UNIT - (this.myDist - this.hackFrom));
+        const u = this.unit === 'kg' ? 'km' : 'mi';
+        const goal = this.unit === 'kg' ? `${(HACK_MILES * KM_PER_MI).toFixed(1)} km` : HACK_MILES === 1 ? 'mile' : `${HACK_MILES} mi`;
+        c = { ...c, text: `TIME HACK: next ${goal} under 13:30. ${distIn(this.unit, togo).toFixed(2)} ${u} to go. Shuffle, don't run!` };
+      }
+      this.hud.cadre(c, leftC, this.cadreDoneLocal);
     } else this.hud.cadre(null, 0, false);
 
     // leaderboard + overtakes
@@ -825,11 +876,18 @@ export class Match {
       teams = [0, 1].map((t) => ({ team: t, score: rows.filter((r) => r.team === t).reduce((s, r) => s + r.score, 0) }));
     }
     this.hud.setBoard(rows, teams);
-    const place = [...rows].sort((a, b) => b.score - a.score).findIndex((r) => r.me) + 1;
-    if (this.started && this.lastPlace && place < this.lastPlace && this.time > 5) {
+    // Place counts only rivals strictly ahead on whole points, so ruckers walking
+    // side by side (ties, sub-point jitter) don't trade a string of "overtakes".
+    const mine = Math.floor(rows.find((r) => r.me)?.score ?? 0);
+    const place = 1 + rows.filter((r) => !r.me && Math.floor(r.score) > mine).length;
+    if (this.started && this.lastPlace && place < this.lastPlace && this.time > 5 && this.time - this.overtakeAt > 1.5) {
+      this.overtakeAt = this.time;
       sfx.overtake();
       this.pop(`▲ #${place}`, '#8ff0a8');
-      if (place === 1) this.hud.feed('You took the lead!', '#ffd24a');
+      if (place === 1 && this.time - this.leadAt > 12) {
+        this.leadAt = this.time;
+        this.hud.feed('You took the lead!', '#ffd24a');
+      }
     }
     this.lastPlace = place;
 
@@ -876,19 +934,68 @@ export class Match {
     this.controls.setEnabled(false);
     this.hud.alert(null);
     this.hud.cadre(null, 0, false);
-    sfx.setIntensity(0);
-    sfx.stopMusic();
+    sfx.endMatch();
   }
 
   dispose() {
     this.disposed = true;
     this.controls.setEnabled(false);
     this.hud.show(false);
-    sfx.stopMusic();
-    for (const p of this.players.values()) this.r.dynamic.remove(p.view.root);
+    sfx.endMatch();
+    for (const p of this.players.values()) {
+      this.r.dynamic.remove(p.view.root);
+      p.view.dispose();
+    }
     for (const f of this.flags) f.view.group.removeFromParent();
     for (const v of this.pickups.values()) this.r.dynamic.remove(v.group);
+    this.pickupBatch?.dispose();
     this.r.dynamic.clear();
+  }
+
+  /** Footstep sound (and splash) for the local player, in step with the feet. */
+  private footStep() {
+    if (!this.started || !this.mover.moving || this.myFlags & F_CARRIED) return;
+    const ter = this.mover.ter;
+    sfx.step(ter, this.mover.sprinting, this.loadLb, this.speed01);
+    if (ter === Ter.WATER || ter === Ter.MUD) this.r.fx.splash(this.mover.x, this.mover.y, this.mover.z, ter === Ter.MUD);
+  }
+
+  /** Breathing, the flag on your back, burpees, and the ambience around you. */
+  private updateSound(dt: number, s: { carried: boolean; frozen: boolean; hasFlag: boolean }) {
+    const m = this.mover;
+    const effort = effortFrom({
+      started: this.started && !this.ended,
+      moving: m.moving,
+      speed01: this.speed01,
+      sprint: m.sprinting,
+      grade: m.grade,
+      loadLb: this.loadLb,
+      carried: s.carried,
+      frozen: s.frozen,
+    });
+    this.effortS = smoothEffort(this.effortS, effort, dt);
+    const around = audioScene(this.world, this.r.quality).at(m.x, m.z);
+    sfx.surroundings(around);
+    sfx.body({
+      effort: this.effortS,
+      fatigue: this.started ? fatigueFrom(m.stamina) : 0,
+      flagSpeed: s.hasFlag ? this.speed01 : -1,
+      cheer: this.started ? cheerFrom(around.crowdDist, m.moving) : 0,
+    });
+    if (s.frozen && this.started) {
+      this.burpeeT -= dt;
+      if (this.burpeeT <= 0) {
+        this.burpeeT = 1.15;
+        sfx.burpee();
+      }
+    } else this.burpeeT = 0.3;
+  }
+
+  /** Slope along a heading (rise over run), for other players' lean into hills. */
+  private gradeAlong(x: number, z: number, h: number): number {
+    const dx = Math.sin(h) * 1.5;
+    const dz = Math.cos(h) * 1.5;
+    return (this.world.groundAt(x + dx, z + dz) - this.world.groundAt(x - dx, z - dz)) / 3;
   }
 
   myScoreText(): string {

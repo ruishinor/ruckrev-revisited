@@ -49,9 +49,8 @@ export function fmtPace(unit: Unit, speed: number): string {
   let minPer = 1 / (speed * MI_PER_UNIT);
   if (unit === 'kg') minPer /= KM_PER_MI;
   if (minPer > 99) return '--:--';
-  const m = Math.floor(minPer);
-  const s = Math.round((minPer - m) * 60);
-  return `${m}:${String(s === 60 ? 59 : s).padStart(2, '0')}`;
+  const total = Math.round(minPer * 60);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
 export function paceUnit(unit: Unit): string {

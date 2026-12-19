@@ -11,18 +11,24 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "server": "tsx server/index.ts",
-    "calibrate": "tsx scripts/calibrate.ts"
+    "calibrate": "tsx scripts/calibrate.ts",
+    "art": "node art/build.mjs",
+    "art:check": "node art/check.mjs",
+    "soundboard": "node scripts/build-soundboard.mjs"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
-    "@vercel/blob": "2.9.0",
+    "@vercel/blob": "3.0.0",
     "peerjs": "1.5.5",
     "three": "0.187.0",
     "ws": "8.23.2"
   },
   "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
     "@types/node": "^22.10.0",
     "@types/three": "0.187.0",
     "@types/ws": "^8.5.13",

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Host, type HostConn } from '../src/shared/host';
 import { getWorld, Ter } from '../src/shared/world';
-import { makeMover, noMods, stepMover } from '../src/shared/physics';
+import { gaitSpeed, MAX_SPEED, makeMover, noMods, shuffleFormMul, stepMover } from '../src/shared/physics';
 import { fmtPace, packLb, scoreIn, tierFor } from '../src/shared/format';
-import { PROTOCOL_VERSION } from '../src/shared/constants';
+import { PROTOCOL_VERSION, SHUFFLE_FORM_SECONDS } from '../src/shared/constants';
 import type { ServerMsg } from '../src/shared/protocol';
 
 function fakeConn(id: string) {
@@ -70,8 +70,34 @@ describe('physics', () => {
     for (let i = 0; i < 30; i++) stepMover(m2, noMods(20), { x: 0, z: 0, sprint: false }, 1 / 30, w);
     expect(m2.stamina).toBeGreaterThan(25);
   });
-  it('walking pace reads as a realistic ruck pace', () => {
-    expect(fmtPace('lb', 6)).toBe('16:02');
+  it('the HUD pace is the pace you see on screen', () => {
+    // one world metre per real second reads as one metre per trail second
+    expect(fmtPace('lb', 1609.344 / (15 * 60))).toBe('15:00');
+    expect(fmtPace('kg', 1000 / (10 * 60))).toBe('10:00');
+  });
+  it('marches at real ruck paces and the shuffle is a burst, not a run', () => {
+    const mmss = (v: number) => 1609.344 / v / 60; // minutes per mile
+    // Army / British Army march standard: 15:00 min/mile; GORUCK: 15-20
+    expect(mmss(gaitSpeed(20, false))).toBeGreaterThan(14.5);
+    expect(mmss(gaitSpeed(20, false))).toBeLessThan(15.5);
+    expect(mmss(gaitSpeed(45, false))).toBeLessThan(17.5);
+    expect(gaitSpeed(45, false)).toBeLessThan(gaitSpeed(20, false));
+    // ruck shuffle: around 12:00 min/mile, nowhere near running speed
+    expect(mmss(gaitSpeed(20, true))).toBeGreaterThan(11.5);
+    expect(mmss(gaitSpeed(20, true))).toBeLessThan(12.5);
+    expect(MAX_SPEED).toBeLessThan(2.8);
+  });
+  it('a long shuffle breaks form and costs more per second', () => {
+    expect(shuffleFormMul(0)).toBe(1);
+    expect(shuffleFormMul(SHUFFLE_FORM_SECONDS)).toBe(1);
+    expect(shuffleFormMul(SHUFFLE_FORM_SECONDS + 4)).toBeGreaterThan(1.4);
+    expect(shuffleFormMul(60)).toBe(2);
+    const s = w.startSlot(0);
+    const m = makeMover(s.x, s.z, s.h, w);
+    for (let i = 0; i < 30 * 16; i++) stepMover(m, noMods(10), { x: Math.sin(s.h), z: Math.cos(s.h), sprint: true }, 1 / 30, w);
+    expect(m.shuffleT).toBeGreaterThan(SHUFFLE_FORM_SECONDS);
+    for (let i = 0; i < 30 * 10; i++) stepMover(m, noMods(10), { x: Math.sin(s.h), z: Math.cos(s.h), sprint: false }, 1 / 30, w);
+    expect(m.shuffleT).toBe(0);
   });
 });
 
@@ -189,7 +215,7 @@ describe('lobby names', () => {
     const got: Record<string, string> = {};
     for (const id of ['a', 'b', 'c']) {
       h.attach({ id, send: () => undefined, close: () => undefined });
-      h.handle(id, { t: 'hello', v: 1, name: 'Rucker', w: 1, unit: 'lb', sid: id });
+      h.handle(id, { t: 'hello', v: PROTOCOL_VERSION, name: 'Rucker', w: 1, unit: 'lb', sid: id });
     }
     for (const p of h.lobbyPlayers()) got[p.id] = p.name;
     expect(got).toEqual({ a: 'Rucker', b: 'Rucker 2', c: 'Rucker 3' });

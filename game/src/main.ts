@@ -1,8 +1,10 @@
 // App shell: screens, connection lifecycle and the render loop.
 import './styles.css';
+import { audioScene } from './audio/scene';
 import { sfx } from './audio/sfx';
 import { Match } from './game/match';
 import { Net, type NetStatus, normalizeRoomCode } from './net/net';
+import { RUCKER_IDS, preloadRuckers } from './render/assets';
 import { GameRenderer, detectQuality } from './render/scene';
 import { loadLogo } from './render/textures';
 import { PROTOCOL_VERSION, type Unit } from './shared/constants';
@@ -81,6 +83,8 @@ class App {
     this.challenge = challenge;
     this.renderer = new GameRenderer(this.canvas, this.world, detectQuality());
     this.renderer.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // dev builds only: lets test scripts reach the renderer and match (camera framing, state)
+    if (import.meta.env.DEV) (window as unknown as { __rr: unknown }).__rr = this;
     this.hud = new Hud(this.world);
     this.hud.show(false);
     this.controls = new Controls(this.canvas);
@@ -145,7 +149,10 @@ class App {
         this.renderer.orbit(this.menuT, dt);
         this.renderer.worldView.update(dt, this.menuT, -1, this.renderer.camera);
         this.renderer.fx.update(dt);
+        const c = this.renderer.camera.position;
+        sfx.surroundings(audioScene(this.world, this.renderer.quality).at(c.x, c.z), 0.6);
       }
+      sfx.update();
       this.renderer.render(dt);
     } catch (e) {
       console.error(e);
@@ -187,7 +194,7 @@ class App {
     this.paused = false;
     this.controls.setEnabled(false);
     this.hud.show(false);
-    sfx.stopMusic();
+    sfx.endMatch();
   }
 
   goTitle(notice?: string) {
@@ -299,7 +306,13 @@ class App {
     this.hello(net);
   }
 
+  /** Start downloading the character models as soon as someone heads for a match. */
+  private warmModels() {
+    preloadRuckers(RUCKER_IDS.map((_, i) => i));
+  }
+
   private startSolo() {
+    this.warmModels();
     const s = this.settings;
     if (this.net?.role === 'solo') {
       // reuse the local host between rounds
@@ -315,6 +328,7 @@ class App {
   }
 
   private async createRoom() {
+    this.warmModels();
     this.teardown();
     const gen = this.gen;
     this.view = 'connecting';
@@ -337,6 +351,7 @@ class App {
   }
 
   private async joinRoom(code: string) {
+    this.warmModels();
     this.teardown();
     const gen = this.gen;
     this.view = 'connecting';
@@ -468,7 +483,7 @@ class App {
       S.clearUi();
     }
     this.hud.banner('TIME!', 'Round complete', '#ffd24a');
-    sfx.finalPush();
+    sfx.timeUp();
     const me = m.rows.find((r) => r.id === this.myId);
     const prevBest = this.stats.best;
     if (me) {

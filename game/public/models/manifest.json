@@ -1,0 +1,591 @@
+{
+ "version": 2,
+ "generated": "art/optimize.mjs",
+ "assets": {
+  "gear": {
+   "tris": {
+    "ruck_10": 784,
+    "ruck_20": 820,
+    "ruck_30": 1244,
+    "ruck_45": 1620
+   },
+   "rucks": {
+    "ruck_10": {
+     "style": "slab",
+     "w": 0.28,
+     "d": 0.12,
+     "h": 0.4
+    },
+    "ruck_20": {
+     "style": "slab",
+     "w": 0.3,
+     "d": 0.14,
+     "h": 0.44
+    },
+    "ruck_30": {
+     "style": "yomp",
+     "w": 0.29,
+     "d": 0.14,
+     "h": 0.46
+    },
+    "ruck_45": {
+     "style": "alice",
+     "w": 0.36,
+     "d": 0.19,
+     "h": 0.4
+    }
+   },
+   "file": "gear/gear.glb",
+   "kb": 141,
+   "glbTris": 4468,
+   "drawCalls": 4,
+   "skins": 0,
+   "roles": {
+    "ruck": "ruck"
+   }
+  },
+  "props": {
+   "id": "props",
+   "tris": {
+    "pine_a": 414,
+    "pine_a_lod": 74,
+    "pine_a_far": 10,
+    "pine_b": 494,
+    "pine_b_lod": 74,
+    "pine_b_far": 10,
+    "pine_c": 302,
+    "pine_c_lod": 74,
+    "pine_c_far": 10,
+    "birch_a": 520,
+    "birch_a_lod": 90,
+    "birch_a_far": 26,
+    "birch_b": 520,
+    "birch_b_lod": 90,
+    "birch_b_far": 26,
+    "bush_a": 240,
+    "bush_a_lod": 60,
+    "bush_b": 240,
+    "bush_b_lod": 60,
+    "rock_a": 320,
+    "rock_b": 320,
+    "rock_c": 320,
+    "rock_a_lod": 80,
+    "rock_b_lod": 80,
+    "rock_c_lod": 80,
+    "grass_a": 33,
+    "grass_b": 39,
+    "table": 44,
+    "jug": 156,
+    "stake": 36,
+    "pickup_water": 280,
+    "pickup_electro": 144,
+    "pickup_plate": 480,
+    "tent": 136,
+    "feather_flag": 132,
+    "arch_start": 508,
+    "arch_cp": 508
+   },
+   "tris_total": 7030,
+   "file": "props/props.glb",
+   "kb": 266,
+   "glbTris": 7030,
+   "drawCalls": 41,
+   "skins": 0,
+   "roles": {
+    "prop": "prop",
+    "grass": "grass",
+    "banner_tent": "banner_tent",
+    "banner_flag": "banner_flag",
+    "banner_arch": "banner_arch"
+   }
+  },
+  "cadre_f": {
+   "id": "cadre_f",
+   "role": "cadre",
+   "sex": "female",
+   "height": 1.699,
+   "tris": {
+    "body": 2246,
+    "eyes": 172,
+    "brows": 192,
+    "hair": 2400,
+    "under": 841,
+    "top": 1476,
+    "bottom": 1568,
+    "shoes": 1300,
+    "straps": 368,
+    "cap": 744
+   },
+   "bones": 53,
+   "sockets": {
+    "socket_ruck": [
+     0,
+     0.0605,
+     1.2305
+    ],
+    "socket_head": [
+     0,
+     -0.1564,
+     1.6392
+    ],
+    "socket_hand_l": [
+     0.4709,
+     -0.2148,
+     1.0164
+    ],
+    "socket_hand_r": [
+     -0.4709,
+     -0.2148,
+     1.0164
+    ]
+   },
+   "tris_total": 11307,
+   "file": "ruckers/cadre_f.glb",
+   "kb": 602,
+   "glbTris": 11307,
+   "drawCalls": 1,
+   "skins": 1,
+   "roles": {
+    "cadre_f_character": "character"
+   }
+  },
+  "cadre_m": {
+   "id": "cadre_m",
+   "role": "cadre",
+   "sex": "male",
+   "height": 1.814,
+   "tris": {
+    "body": 2290,
+    "eyes": 172,
+    "brows": 192,
+    "hair": 1050,
+    "under": 896,
+    "top": 1500,
+    "bottom": 1568,
+    "shoes": 1300,
+    "straps": 368,
+    "cap": 744
+   },
+   "bones": 53,
+   "sockets": {
+    "socket_ruck": [
+     0,
+     0.1051,
+     1.3061
+    ],
+    "socket_head": [
+     0,
+     -0.1646,
+     1.7543
+    ],
+    "socket_hand_l": [
+     0.5345,
+     -0.2619,
+     1.1006
+    ],
+    "socket_hand_r": [
+     -0.5345,
+     -0.2619,
+     1.1006
+    ]
+   },
+   "tris_total": 10080,
+   "file": "ruckers/cadre_m.glb",
+   "kb": 499,
+   "glbTris": 10080,
+   "drawCalls": 1,
+   "skins": 1,
+   "roles": {
+    "cadre_m_character": "character"
+   }
+  },
+  "r1": {
+   "id": "r1",
+   "role": "rucker",
+   "sex": "male",
+   "height": 1.822,
+   "tris": {
+    "body": 2502,
+    "eyes": 172,
+    "brows": 192,
+    "hair": 2400,
+    "top": 2068,
+    "bottom": 1292,
+    "shoes": 1300,
+    "straps": 368
+   },
+   "bones": 53,
+   "sockets": {
+    "socket_ruck": [
+     0,
+     0.0826,
+     1.3145
+    ],
+    "socket_head": [
+     0,
+     -0.1706,
+     1.762
+    ],
+    "socket_hand_l": [
+     0.5377,
+     -0.26,
+     1.1025
+    ],
+    "socket_hand_r": [
+     -0.5377,
+     -0.26,
+     1.1025
+    ]
+   },
+   "tris_total": 10294,
+   "file": "ruckers/r1.glb",
+   "kb": 482,
+   "glbTris": 10294,
+   "drawCalls": 1,
+   "skins": 1,
+   "roles": {
+    "r1_character": "character"
+   }
+  },
+  "r2": {
+   "id": "r2",
+   "role": "rucker",
+   "sex": "male",
+   "height": 1.933,
+   "tris": {
+    "body": 2290,
+    "eyes": 172,
+    "brows": 192,
+    "hair": 1050,
+    "top": 2068,
+    "bottom": 1542,
+    "shoes": 1299,
+    "straps": 368
+   },
+   "bones": 53,
+   "sockets": {
+    "socket_ruck": [
+     0,
+     0.0859,
+     1.3942
+    ],
+    "socket_head": [
+     0,
+     -0.1732,
+     1.8728
+    ],
+    "socket_hand_l": [
+     0.5731,
+     -0.2878,
+     1.1637
+    ],
+    "socket_hand_r": [
+     -0.5731,
+     -0.2878,
+     1.1637
+    ]
+   },
+   "tris_total": 8981,
+   "file": "ruckers/r2.glb",
+   "kb": 462,
+   "glbTris": 8981,
+   "drawCalls": 1,
+   "skins": 1,
+   "roles": {
+    "r2_character": "character"
+   }
+  },
+  "r3": {
+   "id": "r3",
+   "role": "rucker",
+   "sex": "male",
+   "height": 1.636,
+   "tris": {
+    "body": 2502,
+    "eyes": 172,
+    "brows": 192,
+    "hair": 1922,
+    "top": 2068,
+    "bottom": 1292,
+    "shoes": 1300,
+    "straps": 368,
+    "cap": 744
+   },
+   "bones": 53,
+   "sockets": {
+    "socket_ruck": [
+     0,
+     0.0976,
+     1.1709
+    ],
+    "socket_head": [
+     0,
+     -0.1441,
+     1.5762
+    ],
+    "socket_hand_l": [
+     0.4806,
+     -0.2217,
+     0.9797
+    ],
+    "socket_hand_r": [
+     -0.4806,
+     -0.2217,
+     0.9797
+    ]
+   },
+   "tris_total": 10560,
+   "file": "ruckers/r3.glb",
+   "kb": 511,
+   "glbTris": 10560,
+   "drawCalls": 1,
+   "skins": 1,
+   "roles": {
+    "r3_character": "character"
+   }
+  },
+  "r4": {
+   "id": "r4",
+   "role": "rucker",
+   "sex": "male",
+   "height": 1.793,
+   "tris": {
+    "body": 2290,
+    "eyes": 172,
+    "brows": 192,
+    "hair": 2400,
+    "top": 2068,
+    "bottom": 1536,
+    "shoes": 1300,
+    "straps": 368,
+    "cap": 744
+   },
+   "bones": 53,
+   "sockets": {
+    "socket_ruck": [
+     0,
+     0.0957,
+     1.2944
+    ],
+    "socket_head": [
+     0,
+     -0.1652,
+     1.7331
+    ],
+    "socket_hand_l": [
+     0.5206,
+     -0.2504,
+     1.0957
+    ],
+    "socket_hand_r": [
+     -0.5206,
+     -0.2504,
+     1.0957
+    ]
+   },
+   "tris_total": 11070,
+   "file": "ruckers/r4.glb",
+   "kb": 602,
+   "glbTris": 11070,
+   "drawCalls": 1,
+   "skins": 1,
+   "roles": {
+    "r4_character": "character"
+   }
+  },
+  "r5": {
+   "id": "r5",
+   "role": "rucker",
+   "sex": "female",
+   "height": 1.67,
+   "tris": {
+    "body": 2338,
+    "eyes": 172,
+    "brows": 192,
+    "hair": 2400,
+    "top": 2068,
+    "bottom": 1587,
+    "shoes": 1299,
+    "straps": 368,
+    "cap": 744
+   },
+   "bones": 53,
+   "sockets": {
+    "socket_ruck": [
+     0,
+     0.0596,
+     1.2095
+    ],
+    "socket_head": [
+     0,
+     -0.1506,
+     1.6097
+    ],
+    "socket_hand_l": [
+     0.4611,
+     -0.2063,
+     0.9967
+    ],
+    "socket_hand_r": [
+     -0.4611,
+     -0.2063,
+     0.9967
+    ]
+   },
+   "tris_total": 11168,
+   "file": "ruckers/r5.glb",
+   "kb": 633,
+   "glbTris": 11168,
+   "drawCalls": 1,
+   "skins": 1,
+   "roles": {
+    "r5_character": "character"
+   }
+  },
+  "r6": {
+   "id": "r6",
+   "role": "rucker",
+   "sex": "female",
+   "height": 1.682,
+   "tris": {
+    "body": 2458,
+    "eyes": 172,
+    "brows": 192,
+    "hair": 2399,
+    "top": 2068,
+    "bottom": 1278,
+    "shoes": 1300,
+    "straps": 368
+   },
+   "bones": 53,
+   "sockets": {
+    "socket_ruck": [
+     0,
+     0.0586,
+     1.2137
+    ],
+    "socket_head": [
+     0,
+     -0.145,
+     1.6223
+    ],
+    "socket_hand_l": [
+     0.4659,
+     -0.2078,
+     1.0015
+    ],
+    "socket_hand_r": [
+     -0.4659,
+     -0.2078,
+     1.0015
+    ]
+   },
+   "tris_total": 10235,
+   "file": "ruckers/r6.glb",
+   "kb": 538,
+   "glbTris": 10235,
+   "drawCalls": 1,
+   "skins": 1,
+   "roles": {
+    "r6_character": "character"
+   }
+  },
+  "r7": {
+   "id": "r7",
+   "role": "rucker",
+   "sex": "female",
+   "height": 1.671,
+   "tris": {
+    "body": 2246,
+    "eyes": 172,
+    "brows": 192,
+    "hair": 2248,
+    "top": 2068,
+    "bottom": 1528,
+    "shoes": 1299,
+    "straps": 368
+   },
+   "bones": 53,
+   "sockets": {
+    "socket_ruck": [
+     0,
+     0.06,
+     1.2194
+    ],
+    "socket_head": [
+     0,
+     -0.1446,
+     1.6114
+    ],
+    "socket_hand_l": [
+     0.4617,
+     -0.2094,
+     0.9995
+    ],
+    "socket_hand_r": [
+     -0.4617,
+     -0.2094,
+     0.9995
+    ]
+   },
+   "tris_total": 10121,
+   "file": "ruckers/r7.glb",
+   "kb": 534,
+   "glbTris": 10121,
+   "drawCalls": 1,
+   "skins": 1,
+   "roles": {
+    "r7_character": "character"
+   }
+  },
+  "r8": {
+   "id": "r8",
+   "role": "rucker",
+   "sex": "female",
+   "height": 1.679,
+   "tris": {
+    "body": 2458,
+    "eyes": 172,
+    "brows": 192,
+    "hair": 2400,
+    "top": 2068,
+    "bottom": 1277,
+    "shoes": 1300,
+    "straps": 368,
+    "cap": 744
+   },
+   "bones": 53,
+   "sockets": {
+    "socket_ruck": [
+     0,
+     0.0539,
+     1.2202
+    ],
+    "socket_head": [
+     0,
+     -0.1613,
+     1.619
+    ],
+    "socket_hand_l": [
+     0.4669,
+     -0.2259,
+     1.0083
+    ],
+    "socket_hand_r": [
+     -0.4669,
+     -0.2259,
+     1.0083
+    ]
+   },
+   "tris_total": 10979,
+   "file": "ruckers/r8.glb",
+   "kb": 588,
+   "glbTris": 10979,
+   "drawCalls": 1,
+   "skins": 1,
+   "roles": {
+    "r8_character": "character"
+   }
+  }
+ }
+}
