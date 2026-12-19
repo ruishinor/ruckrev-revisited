@@ -65,6 +65,25 @@ function applyMaterialIntent(doc) {
   return roles;
 }
 
+// Roles the game paints a canvas texture onto at runtime (brand banners, the ruck patch):
+// their UVs must survive even though the file has no texture for them.
+const runtimeTextured = (role) => typeof role === 'string' && (role.startsWith('banner') || role === 'ruck_patch');
+
+/** prune()'s attribute cleanup, minus the runtime-textured UVs it would also remove. */
+function dropUnusedAttributes(doc) {
+  for (const mesh of doc.getRoot().listMeshes()) {
+    for (const prim of mesh.listPrimitives()) {
+      const mat = prim.getMaterial();
+      if (!mat || runtimeTextured(mat.getExtras()?.role)) continue;
+      const textured = [mat.getBaseColorTexture(), mat.getNormalTexture(), mat.getEmissiveTexture(), mat.getOcclusionTexture(), mat.getMetallicRoughnessTexture()].some(Boolean);
+      for (const s of prim.listSemantics()) {
+        const unused = (!textured && (s.startsWith('TEXCOORD_') || s === 'TANGENT')) || (s.startsWith('COLOR_') && s !== 'COLOR_0');
+        if (unused) prim.setAttribute(s, null);
+      }
+    }
+  }
+}
+
 async function processFile(src) {
   const doc = await io.read(src);
   const roles = applyMaterialIntent(doc);
@@ -74,12 +93,14 @@ async function processFile(src) {
     dedup(),
     // props: merge sibling parts that share a material (one draw call each). join() skips
     // skinned meshes, so characters merge their parts in Blender instead.
-    ...(skinned ? [] : [joinPrimitives({ keepNamed: false })]),
+    // Only parts inside a prop are joined, never the props themselves (top-level nodes).
+    ...(skinned ? [] : [joinPrimitives({ keepNamed: false, filter: (node) => node.listParents().some((p) => p.propertyType === 'Node') })]),
+    dropUnusedAttributes,
     // keepLeaves: sockets are empty nodes the renderer attaches gear to
-    prune({ keepAttributes: false, keepLeaves: true }),
+    prune({ keepAttributes: true, keepLeaves: true }),
     // one quantization volume for the whole file: per-mesh volumes would give every
     // skinned mesh its own copy of the skin (different inverse bind matrices)
-    quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12, quantizeColor: 8, quantizeWeight: 8, quantizationVolume: 'scene' }),
+    quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12, quantizeColor: 16, quantizeWeight: 8, quantizationVolume: 'scene' }),
     // ...so the copies quantize() made are identical again and collapse to one skin
     dedup(),
   );

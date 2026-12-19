@@ -33,6 +33,7 @@ const loader = new GLTFLoader();
 const info = document.getElementById('info')!;
 if (q.get('lineup')) lineup();
 else if (q.get('carry')) carryScene();
+else if (q.get('props')) propsGrid();
 else if (q.get('anim')) animStrip(q.get('anim')!);
 else loader.load(`/models/ruckers/${id}.glb`, (gltf) => {
   const root = gltf.scene;
@@ -235,5 +236,51 @@ async function carryScene() {
     renderer.render(scene, cam);
   });
   info.textContent = `carry: ${id} carries ${riderIdQ}, ${lb} lb ruck, speed ${speed}`;
+  (window as unknown as { ready: boolean }).ready = true;
+}
+
+/** Every environment prop in a grid, sized to fit its cell: ?props=1[&only=pine_a,rock_b] */
+async function propsGrid() {
+  const gltf = await loader.loadAsync('/models/props/props.glb');
+  const only = (q.get('only') ?? '').split(',').filter(Boolean);
+  const items = gltf.scene.children.filter((o) => !only.length || only.includes(o.name));
+  const cols = Math.ceil(Math.sqrt(items.length * 1.6));
+  const rows = Math.ceil(items.length / cols);
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  renderer.setScissorTest(true);
+  ground.scale.setScalar(6);
+  const labels: string[] = [];
+  items.forEach((it, i) => {
+    for (const o of items) o.visible = o === it;
+    it.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) m.castShadow = true;
+    });
+    scene.add(it);
+    const box = new THREE.Box3().setFromObject(it);
+    const size = box.getSize(new THREE.Vector3());
+    const c = box.getCenter(new THREE.Vector3());
+    const r = Math.max(size.x, size.y, size.z) * 0.62 + 0.05;
+    const cw = w / cols;
+    const ch = h / rows;
+    const cam = new THREE.PerspectiveCamera(32, cw / ch, 0.05, 200);
+    const dist = r / Math.tan((16 * Math.PI) / 180);
+    cam.position.set(c.x + dist * 0.62, c.y + dist * 0.38, c.z + dist * 0.7);
+    cam.lookAt(c);
+    const x = (i % cols) * cw;
+    const y = h - (Math.floor(i / cols) + 1) * ch;
+    renderer.setViewport(x, y, cw, ch);
+    renderer.setScissor(x, y, cw, ch);
+    renderer.render(scene, cam);
+    let t = 0;
+    it.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) t += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
+    });
+    labels.push(`${it.name} ${t}t ${size.y.toFixed(1)}m`);
+  });
+  info.textContent = labels.join('  ·  ');
   (window as unknown as { ready: boolean }).ready = true;
 }

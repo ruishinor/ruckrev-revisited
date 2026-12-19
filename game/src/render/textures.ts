@@ -211,25 +211,35 @@ export function trailTexture(): THREE.CanvasTexture {
 
 /** Tileable water normal map from summed sine waves. */
 export function waterNormalTexture(): THREE.CanvasTexture {
-  const size = 128;
+  const size = 256;
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d')!;
   const img = ctx.createImageData(size, size);
+  // many waves with integer wave vectors (so the tile wraps) in unrelated directions: no visible grid
+  const waves: [number, number, number, number][] = [
+    [3, 1, 0.5, 0.0],
+    [-2, 5, 0.36, 1.3],
+    [7, -3, 0.2, 2.1],
+    [1, -8, 0.16, 0.7],
+    [-9, 4, 0.12, 4.0],
+    [5, 6, 0.14, 5.2],
+    [-13, -5, 0.07, 2.9],
+    [11, 9, 0.06, 1.1],
+    [4, -15, 0.05, 3.6],
+  ];
+  const k = (Math.PI * 2) / size;
   const h = (x: number, y: number) => {
-    const k = (Math.PI * 2) / size;
-    return (
-      Math.sin(x * k * 3 + y * k * 1) * 0.5 +
-      Math.sin(x * k * -2 + y * k * 4) * 0.35 +
-      Math.sin(x * k * 7 + y * k * -5) * 0.15
-    );
+    let v = 0;
+    for (const [a, b, amp, ph] of waves) v += Math.sin((x * a + y * b) * k + ph) * amp;
+    return v;
   };
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const dx = h(x + 1, y) - h(x - 1, y);
       const dy = h(x, y + 1) - h(x, y - 1);
-      const nx = -dx * 2.2;
-      const ny = -dy * 2.2;
+      const nx = -dx * 3.2;
+      const ny = -dy * 3.2;
       const nz = 1;
       const l = Math.hypot(nx, ny, nz);
       const i = (y * size + x) * 4;
@@ -243,4 +253,86 @@ export function waterNormalTexture(): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
+}
+
+/**
+ * Tileable ground detail as linear data: R = grass (clumps), G = dirt (grain and pebbles).
+ * Each channel averages 0.5; the terrain shader turns it into a brightness multiplier around 1.
+ */
+export function groundDetailTexture(): THREE.DataTexture {
+  const S = 256;
+  let seed = 99;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // periodic value noise: lattices that wrap at the texture edge, so the result tiles
+  const octave = (period: number) => {
+    const L = new Float32Array(period * period).map(() => rnd());
+    return (u: number, v: number) => {
+      const fx = u * period;
+      const fy = v * period;
+      const x0 = Math.floor(fx);
+      const y0 = Math.floor(fy);
+      const tx = fx - x0;
+      const ty = fy - y0;
+      const sx = tx * tx * (3 - 2 * tx);
+      const sy = ty * ty * (3 - 2 * ty);
+      const at = (x: number, y: number) => L[(y % period) * period + (x % period)];
+      const a = at(x0, y0);
+      const b = at(x0 + 1, y0);
+      const c = at(x0, y0 + 1);
+      const d = at(x0 + 1, y0 + 1);
+      return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+    };
+  };
+  const o8 = octave(8);
+  const o16 = octave(16);
+  const o32 = octave(32);
+  const o64 = octave(64);
+  const o128 = octave(128);
+  const grass = new Float32Array(S * S);
+  const dirt = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      const v = y / S;
+      const i = y * S + x;
+      grass[i] = 0.24 * o8(u, v) + 0.26 * o16(u, v) + 0.26 * o32(u, v) + 0.24 * o64(u, v);
+      dirt[i] = 0.3 * o16(u, v) + 0.3 * o32(u, v) + 0.2 * o64(u, v) + 0.2 * o128(u, v);
+    }
+  }
+  // pebbles in the dirt: small light stones with a dark rim, wrapped at the edges
+  for (let k = 0; k < 260; k++) {
+    const cx = rnd() * S;
+    const cy = rnd() * S;
+    const r = 0.8 + rnd() * 2.2;
+    const light = rnd() < 0.7;
+    for (let dy = -4; dy <= 4; dy++) {
+      for (let dx = -4; dx <= 4; dx++) {
+        const d = Math.hypot(dx, dy) / r;
+        if (d > 1.35) continue;
+        const i = ((Math.floor(cy + dy) + S) % S) * S + ((Math.floor(cx + dx) + S) % S);
+        dirt[i] += d < 1 ? (light ? 0.28 : -0.2) * (1 - d * d) : -0.12;
+      }
+    }
+  }
+  const data = new Uint8Array(S * S * 4);
+  const fill = (src: Float32Array, ch: number, contrast: number) => {
+    let mean = 0;
+    for (const v of src) mean += v;
+    mean /= src.length;
+    let sd = 0;
+    for (const v of src) sd += (v - mean) ** 2;
+    sd = Math.sqrt(sd / src.length) || 1;
+    for (let i = 0; i < src.length; i++) data[i * 4 + ch] = Math.max(0, Math.min(255, Math.round((0.5 + ((src[i] - mean) / sd) * contrast) * 255)));
+  };
+  fill(grass, 0, 0.16);
+  fill(dirt, 1, 0.15);
+  for (let i = 0; i < S * S; i++) data[i * 4 + 3] = 255;
+  const tex = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
 }

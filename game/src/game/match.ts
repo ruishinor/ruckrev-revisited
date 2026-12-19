@@ -775,7 +775,7 @@ export class Match {
     if (carried && partner) this.tmpV.set(partner.rx, partner.ry, partner.rz);
     this.r.follow(this.tmpV, this.mover.heading, this.mover.speed, dt, this.mover.sprinting, boost);
     const nextCp = me.cpNext;
-    this.r.worldView.update(dt, this.clock, nextCp, this.r.camera);
+    this.r.worldView.update(dt, this.clock, nextCp, this.r.camera, this.tmpV);
 
     // --- HUD
     this.hud.tick(dt);

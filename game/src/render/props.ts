@@ -1,7 +1,10 @@
 // Team flags, pickups and particle effects.
 import * as THREE from 'three';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { PickupInfo } from '../shared/protocol';
 import type { World } from '../shared/world';
+import { loadModel } from './assets';
+import { propParts } from './decor';
 import { beamTexture, flagTexture, radialTexture } from './textures';
 
 // ---------------------------------------------------------------------------
@@ -48,6 +51,18 @@ export class FlagView {
 // Pickups
 
 const KIND_COLOR: Record<string, string> = { w: '#3fb6ff', e: '#ff9b1f', s: '#ffd24a' };
+const KIND_MODEL: Record<string, string> = { w: 'pickup_water', e: 'pickup_electro', s: 'pickup_plate' };
+const modelMats = new Map<string, THREE.Material>();
+
+/** Vertex-coloured, with a faint glow in the pickup's colour so it pops off the trail. */
+function pickupMaterial(k: string): THREE.Material {
+  let m = modelMats.get(k);
+  if (!m) {
+    m = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color(KIND_COLOR[k]).multiplyScalar(k === 's' ? 0.32 : 0.22) });
+    modelMats.set(k, m);
+  }
+  return m;
+}
 
 export class PickupView {
   readonly group = new THREE.Group();
@@ -111,6 +126,37 @@ export class PickupView {
     this.ring.position.y = 0.08;
     this.group.add(this.ring);
     this.group.position.set(info.x, world.heightAt(info.x, info.z), info.z);
+    void loadModel('props').then((g) => g && this.useModel(g));
+  }
+
+  /** Swap the procedural item for the Blender-built one (game/art/blender/build_props.py). */
+  private useModel(gltf: GLTF) {
+    const parts = propParts(gltf, KIND_MODEL[this.info.k]);
+    if (!parts.length) return;
+    const model = new THREE.Group();
+    const box = new THREE.Box3();
+    for (const p of parts) {
+      const m = new THREE.Mesh(p.geometry, pickupMaterial(this.info.k));
+      m.matrixAutoUpdate = false;
+      m.matrix.copy(p.matrix);
+      m.castShadow = true;
+      model.add(m);
+      if (!p.geometry.boundingBox) p.geometry.computeBoundingBox();
+      box.union(p.geometry.boundingBox!.clone().applyMatrix4(p.matrix));
+    }
+    // centred on the bob point; the plate stands up like a wheel
+    model.position.copy(box.getCenter(new THREE.Vector3())).negate();
+    const holder = new THREE.Group();
+    holder.add(model);
+    if (this.info.k === 's') holder.rotation.x = Math.PI / 2;
+    this.item.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    });
+    this.item.clear();
+    this.item.add(holder);
   }
 
   setActive(on: boolean) {

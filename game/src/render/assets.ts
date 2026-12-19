@@ -190,6 +190,8 @@ function patchMaterial(): THREE.MeshStandardMaterial {
   draw();
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  // glTF UVs start at the top of the image
+  tex.flipY = false;
   patchMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, metalness: 0 });
   patchMat.userData.role = 'ruck_patch';
   void loadLogo().then(() => {
