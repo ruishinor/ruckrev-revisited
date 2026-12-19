@@ -2,8 +2,8 @@
 // see art/README.md). Models stream in the background: a view shows the procedural
 // fallback figure until its model has arrived, then swaps.
 import * as THREE from 'three';
-import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import type { GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type * as SkeletonUtilsNS from 'three/addons/utils/SkeletonUtils.js';
 import { RUCKER_VARIANTS, TEAM_COLORS } from '../shared/constants';
 import { drawMark, loadLogo } from './textures';
 
@@ -24,7 +24,17 @@ interface Manifest {
 export const RUCKER_IDS = Array.from({ length: RUCKER_VARIANTS }, (_, i) => `r${i + 1}`);
 export const CADRE_IDS = ['cadre_m', 'cadre_f'] as const;
 
-const loader = new GLTFLoader();
+// The loader and SkeletonUtils are a separate chunk, fetched with the first model, so the
+// title screen doesn't wait for them.
+let loaderP: Promise<GLTFLoader> | null = null;
+let SkeletonUtils: typeof SkeletonUtilsNS | null = null;
+function getLoader(): Promise<GLTFLoader> {
+  loaderP ??= Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js')]).then(([l, su]) => {
+    SkeletonUtils = su;
+    return new l.GLTFLoader();
+  });
+  return loaderP;
+}
 let manifestP: Promise<Manifest | null> | null = null;
 const pending = new Map<string, Promise<GLTF | null>>();
 const loaded = new Map<string, GLTF>();
@@ -55,7 +65,7 @@ export function loadModel(id: string): Promise<GLTF | null> {
       .then(async (m) => {
         const meta = m?.assets[id];
         if (!meta) return null;
-        const gltf = await loader.loadAsync(`/models/${meta.file}`);
+        const gltf = await (await getLoader()).loadAsync(`/models/${meta.file}`);
         prepare(gltf);
         loaded.set(id, gltf);
         return gltf;
@@ -147,7 +157,8 @@ function teamTint(mat: THREE.Material, team: number): THREE.Material {
 export function instantiateCharacter(id: string, team: number | null): THREE.Object3D | null {
   const g = modelNow(id);
   if (!g) return null;
-  const root = SkeletonUtils.clone(g.scene);
+  // loaded with the loader, so it is there whenever a model is
+  const root = SkeletonUtils!.clone(g.scene);
   shareSkeleton(root);
   root.traverse((o) => {
     const m = o as THREE.SkinnedMesh;

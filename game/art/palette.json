@@ -1,8 +1,8 @@
 {
  "$comment": "Single source of colour truth for Blender scripts, the renderer and art:check. Names are referenced by STYLE.md. sRGB hex.",
  "colors": {
-  "team_red": "#d8392b",
-  "team_blue": "#2b74d6",
+  "team_red": "#e23b2e",
+  "team_blue": "#2f7fe0",
   "brand_red": "#e23b2e",
   "brand_gold": "#ffd24a",
   "hivis": "#d6f52a",
@@ -12,6 +12,7 @@
   "kit_coyote": "#8a7656",
   "kit_brown": "#6f6046",
   "kit_black": "#232427",
+  "kit_charcoal": "#2b2c30",
   "kit_sage": "#5a5f4b",
   "webbing": "#24251f",
   "buckle": "#121212",
@@ -56,21 +57,44 @@
   "grass_base": "#4b7030"
  },
  "budgets": {
+  "$comment": "Checked by npm run art:check. Frame budgets are measured in the browser (see STYLE.md, Performance).",
   "rucker_tris": 12000,
-  "rucker_draw_calls": 9,
+  "rucker_draw_calls": 10,
+  "cadre_draw_calls": 12,
   "rucker_bones": 53,
   "rucker_height_m": [
    1.55,
    1.98
   ],
   "texture_max_px": 1024,
-  "prop_tris": 6000,
   "glb_kb": {
-   "rucker": 900,
-   "gear": 500,
-   "props": 1600
+   "rucker": 650,
+   "cadre": 650,
+   "gear": 150,
+   "props": 300
   },
-  "prop_tris_tree": 700,
-  "prop_tris_small": 300
+  "gear_draw_calls_per_ruck": 5,
+  "prop_tris": {
+   "tree": 700,
+   "tree_lod": 120,
+   "tree_far": 40,
+   "bush": 300,
+   "bush_lod": 80,
+   "rock": 350,
+   "rock_lod": 100,
+   "grass": 40,
+   "small": 300,
+   "pickup": 500,
+   "landmark": 900,
+   "total": 8000
+  },
+  "frame_tris": {
+   "high": 400000,
+   "low": 200000
+  },
+  "frame_draw_calls": {
+   "high": 130,
+   "low": 80
+  }
  }
 }

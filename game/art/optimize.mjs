@@ -84,6 +84,24 @@ function dropUnusedAttributes(doc) {
   }
 }
 
+// Empties the renderer attaches things to (keep them even though they hold nothing).
+const anchor = (name) => /(^|_)(socket|mount)(_|$)/.test(name);
+
+/** Leaf nodes left empty by join(), except the anchors. */
+function dropEmptyNodes(doc) {
+  let removed = true;
+  while (removed) {
+    removed = false;
+    for (const node of doc.getRoot().listNodes()) {
+      if (node.getMesh() || node.getSkin() || node.getCamera() || node.listChildren().length || anchor(node.getName())) continue;
+      // only nodes inside a prop: top-level nodes are the props themselves
+      if (!node.listParents().some((p) => p.propertyType === 'Node')) continue;
+      node.dispose();
+      removed = true;
+    }
+  }
+}
+
 async function processFile(src) {
   const doc = await io.read(src);
   const roles = applyMaterialIntent(doc);
@@ -94,7 +112,9 @@ async function processFile(src) {
     // props: merge sibling parts that share a material (one draw call each). join() skips
     // skinned meshes, so characters merge their parts in Blender instead.
     // Only parts inside a prop are joined, never the props themselves (top-level nodes).
-    ...(skinned ? [] : [joinPrimitives({ keepNamed: false, filter: (node) => node.listParents().some((p) => p.propertyType === 'Node') })]),
+    // join()'s own cleanup prunes every empty leaf node, sockets and flag mounts included, so it
+    // is off here and dropEmptyNodes() removes only the leftovers.
+    ...(skinned ? [] : [joinPrimitives({ keepNamed: false, cleanup: false, filter: (node) => node.listParents().some((p) => p.propertyType === 'Node') }), dropEmptyNodes]),
     dropUnusedAttributes,
     // keepLeaves: sockets are empty nodes the renderer attaches gear to
     prune({ keepAttributes: true, keepLeaves: true }),

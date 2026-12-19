@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "server": "tsx server/index.ts",
-    "calibrate": "tsx scripts/calibrate.ts"
+    "calibrate": "tsx scripts/calibrate.ts",
+    "art": "node art/build.mjs",
+    "art:check": "node art/check.mjs"
   },
   "engines": {
     "node": ">=22"
