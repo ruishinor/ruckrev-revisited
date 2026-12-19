@@ -1,6 +1,6 @@
 // A rucker in the world. Shows the detailed Blender-built character (game/art) once its
 // model has loaded, and the original low-poly figure until then (or with ?lite=1).
-// Both animate walk / run / sprint / bonk / carry / burpee / foot-care procedurally.
+// Both animate the march / ruck shuffle / bonk / carry / burpee / foot-care procedurally.
 import * as THREE from 'three';
 import { TEAM_COLORS } from '../shared/constants';
 import { angleDelta } from '../shared/math';
@@ -280,13 +280,14 @@ class BoxBody {
     this.poseT = pose === this.pose ? this.poseT : 0;
     this.pose = pose;
     this.poseT += dt;
-    const sp = Math.min(speed, 11);
-    this.phase += dt * (sp * 1.35 + (sp > 0.3 ? 2 : 0));
+    const sp = Math.min(speed, 4);
+    // march ~130 steps/min, ruck shuffle ~175: short, quick, low steps (never a run)
+    if (sp > 0.12) this.phase += dt * Math.PI * (sprint ? 2.9 : 1.45 + 0.42 * sp);
     const s = Math.sin(this.phase);
     const c = Math.cos(this.phase);
-    let amp = Math.min(1, sp / 6) * (sprint ? 1.05 : 0.7);
-    let lean = 0.1 + (sprint ? 0.2 : 0.04) + groundTilt * 0.3;
-    let bob = Math.abs(s) * 0.06 * Math.min(1, sp / 4);
+    let amp = Math.min(1, sp / 1.9) * (sprint ? 0.55 : 0.6);
+    let lean = 0.12 + (sprint ? 0.08 : 0.03) + groundTilt * 0.3;
+    let bob = Math.abs(s) * (sprint ? 0.035 : 0.025) * Math.min(1, sp / 1.5);
     let bodyY = 0;
     let armsUp = 0;
     let kneel = 0;

@@ -64,8 +64,8 @@ const PACKS: Choice[] = [
   { label: '45 lb', value: 45 },
 ];
 const PACE: Choice[] = [
-  { label: 'Ruck pace', value: 0.62 },
-  { label: 'Sprint', value: 1 },
+  { label: 'March', value: 0.67 },
+  { label: 'Ruck shuffle', value: 0.85 },
 ];
 const STREAK: Choice[] = [0, 2, 4, 6].map((v) => ({ label: v ? `Streak ×${v}` : 'No streak', value: v }));
 
@@ -99,7 +99,7 @@ const SURFACES: Record<number, { tex: TexName; v: number; thump: number; f: numb
 
 export interface StepOpts {
   surface: number;
-  /** 0..1, speed relative to a flat-out sprint */
+  /** 0..1, speed relative to the fastest ruck shuffle (MAX_SPEED) */
   speed: number;
   sprint: boolean;
   /** pack weight in pounds (plus any buddy being carried) */
@@ -152,7 +152,7 @@ export function tickOnce(E: AudioEngine, t: number, k: number, out: AudioNode = 
 export interface BodyState {
   started: boolean;
   moving: boolean;
-  /** 0..1 of a flat-out sprint */
+  /** 0..1 of the fastest ruck shuffle (MAX_SPEED) */
   speed01: number;
   sprint: boolean;
   /** rise over run along the way you are going */
@@ -236,13 +236,13 @@ const stepSound = (surface: Surface): SoundDef => ({
   when: `${SURFACES[surface].when} Each step also rattles the ruck, louder with a heavier pack.`,
   rev: 1,
   params: [
-    { key: 'pace', label: 'Pace', choices: PACE, def: 0.62 },
+    { key: 'pace', label: 'Pace', choices: PACE, def: 0.67 },
     { key: 'pack', label: 'Pack', choices: PACKS, def: 30 },
   ],
   play(E, t, p, out = E.sfx) {
     // two strides, so the board shows the variation between steps
-    const gap = p.pace >= 1 ? 0.27 : 0.36;
-    for (let i = 0; i < 4; i++) footstep(E, t + i * gap, { surface, speed: p.pace, sprint: p.pace >= 1, pack: p.pack, foot: (i % 2) as 0 | 1 }, out);
+    const gap = p.pace > 0.8 ? 0.34 : 0.46; // ~175 steps/min shuffling, ~130 marching
+    for (let i = 0; i < 4; i++) footstep(E, t + i * gap, { surface, speed: p.pace, sprint: p.pace > 0.8, pack: p.pack, foot: (i % 2) as 0 | 1 }, out);
     return gap * 4 + 0.3;
   },
 });
@@ -880,7 +880,7 @@ function flagLayer(E: AudioEngine, p0: Params): Layer {
   };
 }
 
-/** Breathing that follows the effort: calm at rest, hard on a sprint, ragged when spent. */
+/** Breathing that follows the effort: calm at rest, hard in a shuffle burst, ragged when spent. */
 function breathingLayer(E: AudioEngine, p0: Params): Layer {
   let p = { effort: 0.4, fatigue: 0, ...p0 };
   let nextAt = E.now + 0.1;

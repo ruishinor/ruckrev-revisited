@@ -12,7 +12,11 @@ import {
   FLAG_FALL_SECONDS,
   FLAG_PASS_RADIUS,
   FLAG_SCORE_MUL,
+  HACK_MILES,
   HOST_TICK_HZ,
+  KM_PER_MI,
+  MI_PER_UNIT,
+  SHUFFLE_FORM_SECONDS,
   STREAK_STEP_BONUS,
   TEAM_COLORS,
   TEAM_NAMES,
@@ -106,14 +110,16 @@ export interface MatchOptions {
 }
 
 const LOCAL_TIPS: Record<string, string> = {
-  start: '<b>Ruck the loop.</b> Every step scores <b>pack weight × distance</b>. Sprint burns stamina fast. Walking is sustainable.',
+  start: '<b>Ruck the loop.</b> Every step scores <b>pack weight × distance</b>. A steady march is sustainable; the ruck shuffle is for short bursts.',
   hot: '<b>HOTSPOT!</b> Stop and hold <b>TAPE</b> (F) for 1 second, or it turns into a blister. Real rule: deal with hotspots early.',
   low: '<b>Stamina low.</b> Walk, stand still for a moment, or grab water <b>💧</b>. At zero you <b>bonk</b> and lose your streak.',
   flag: '<b>You carry the team flag: ×1.3 points.</b> It must never touch the ground. Pass it (Q) to a teammate before you run dry.',
   wet: '<b>Wet feet blister faster.</b> On a real ruck, change socks after water crossings and tape hotspots early.',
   sand: '<b>Sand and mud are slow and costly.</b> The firm ground beside the trail is sometimes the smarter line.',
   carry: '<b>A teammate is struggling.</b> Get close and press <b>CARRY</b> (E). Their body weight counts for <b>your</b> score.',
-  hill: '<b>Heartbreak Hill.</b> Shorten your stride and keep a steady pace. Sprinting uphill drains you fast.',
+  hill: '<b>Heartbreak Hill.</b> Shorten your stride and keep a steady pace. Shuffling uphill drains you fast.',
+  shuffle: '<b>Ruck shuffle.</b> Short, quick steps, feet low, a slight forward lean. Use it in bursts: running under load pounds your knees and ankles.',
+  form: '<b>Form breaking.</b> A long shuffle costs more with every step. March a few seconds, then go again.',
 };
 
 export class Match {
@@ -146,6 +152,8 @@ export class Match {
   private leadAt = -99;
   private cadreState: CadreState | null = null;
   private cadreDoneLocal = false;
+  /** myDist when the current time hack began. */
+  private hackFrom = 0;
   private finalPush = false;
   private stepAcc = 0;
   private fxAcc = 0;
@@ -237,7 +245,7 @@ export class Match {
     this.controls.onRunLock = (on) => {
       if (on) {
         this.r.snapBehindSoft(this.mover.heading);
-        this.hud.feed('RUN LOCK ON: steer by dragging the view', '#ffd24a');
+        this.hud.feed('MARCH LOCK ON: steer by dragging the view', '#ffd24a');
       }
     };
     sfx.startMusic();
@@ -503,9 +511,10 @@ export class Match {
       case 'cadre':
         this.cadreState = e.c;
         this.cadreDoneLocal = false;
+        this.hackFrom = this.myDist;
         sfx.cadre();
         haptic([30, 30, 30]);
-        hud.banner(e.c.type === 'gold' ? 'GOLD RUSH!' : e.c.type === 'huddle' ? 'TEAM HUDDLE!' : 'CADRE ORDER!', '', '#ffd24a');
+        hud.banner(e.c.type === 'gold' ? 'GOLD RUSH!' : e.c.type === 'huddle' ? 'TEAM HUDDLE!' : 'TIME HACK!', '', '#ffd24a');
         break;
       case 'cwin':
         if (e.n === me) {
@@ -596,23 +605,26 @@ export class Match {
     const partner = me.partner >= 0 ? this.players.get(me.partner) : undefined;
     const carriedLb = carrying && partner ? BUDDY_BODY_LB + partner.info.lb : 0;
     const wasBonk = this.mover.bonkT > 0;
-    const res = stepMover(
-      this.mover,
-      {
-        packLb: me.info.lb,
-        extraLb: carriedLb,
-        blister,
-        flag: hasFlag,
-        carrying,
-        electro: (flags & F_ELECTRO) !== 0,
-        frozen: frozen || !this.started,
-        carried,
-        fixing,
-      },
-      { x: ix, z: iz, sprint: this.controls.sprintHeld },
-      Math.min(dt, 0.05),
-      W,
-    );
+    const mods = {
+      packLb: me.info.lb,
+      extraLb: carriedLb,
+      blister,
+      flag: hasFlag,
+      carrying,
+      electro: (flags & F_ELECTRO) !== 0,
+      frozen: frozen || !this.started,
+      carried,
+      fixing,
+    };
+    const intent = { x: ix, z: iz, sprint: this.controls.sprintHeld };
+    // Fixed substeps of at most 50 ms, so a slow frame still covers its real time: the
+    // bots, stepped by the host's timer, always do, and a struggling phone must keep up.
+    const res = { moved: 0, bonked: false };
+    for (let left = dt; left > 1e-4; left -= 0.05) {
+      const r = stepMover(this.mover, mods, intent, Math.min(left, 0.05), W);
+      res.moved += r.moved;
+      res.bonked ||= r.bonked;
+    }
     this.loadLb = me.info.lb + carriedLb;
     this.speed01 = Math.min(1, this.mover.speed / MAX_SPEED);
     if (carried && partner) {
@@ -639,6 +651,8 @@ export class Match {
       this.lastTer = ter;
     }
     if (this.mover.grade > 0.18 && this.mover.moving) this.showTip('hill');
+    if (this.mover.sprinting && this.started) this.showTip('shuffle');
+    if (this.mover.shuffleT > SHUFFLE_FORM_SECONDS) this.showTip('form');
 
     // send state
     this.sendAcc += dt;
@@ -806,6 +820,7 @@ export class Match {
     const extra: { cls: string; html: string }[] = [];
     if (carried) extra.push({ cls: 'wet', html: `${ICON.carry}BEING CARRIED · RECOVERING` });
     if (frozen) extra.push({ cls: 'hot', html: `${ICON.flag}BURPEES!` });
+    if (this.mover.sprinting && this.mover.shuffleT > SHUFFLE_FORM_SECONDS) extra.push({ cls: 'hot', html: `${ICON.run}FORM BREAKING · EASE TO A MARCH` });
     this.hud.setStatus(
       { hotT: me.hotT, hotspot, blister, electro: (flags & F_ELECTRO) !== 0, wet: (flags & F_WET) !== 0, fixing },
       extra,
@@ -840,7 +855,15 @@ export class Match {
     // cadre
     if (this.cadreState) {
       const leftC = this.cadreState.ends - this.time;
-      this.hud.cadre(this.cadreState, leftC, this.cadreDoneLocal);
+      let c = this.cadreState;
+      if (c.type === 'race') {
+        // count the time hack down in the player's own units
+        const togo = Math.max(0, HACK_MILES / MI_PER_UNIT - (this.myDist - this.hackFrom));
+        const u = this.unit === 'kg' ? 'km' : 'mi';
+        const goal = this.unit === 'kg' ? `${(HACK_MILES * KM_PER_MI).toFixed(1)} km` : HACK_MILES === 1 ? 'mile' : `${HACK_MILES} mi`;
+        c = { ...c, text: `TIME HACK: next ${goal} under 13:30. ${distIn(this.unit, togo).toFixed(2)} ${u} to go. Shuffle, don't run!` };
+      }
+      this.hud.cadre(c, leftC, this.cadreDoneLocal);
     } else this.hud.cadre(null, 0, false);
 
     // leaderboard + overtakes

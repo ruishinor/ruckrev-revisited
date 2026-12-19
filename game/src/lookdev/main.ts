@@ -1,5 +1,6 @@
 // Dev-only lookdev page (not in the production build): inspect generated
 // assets under game lighting. Query: ?v=r1&view=quad|front|back|side|threeq&pose=rest|test
+// (other views: ?lineup=1, ?anim=march, ?carry=1, ?props=1, ?packs=1)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { loadModel } from '../render/assets';
@@ -34,6 +35,7 @@ const info = document.getElementById('info')!;
 if (q.get('lineup')) lineup();
 else if (q.get('carry')) carryScene();
 else if (q.get('props')) propsGrid();
+else if (q.get('packs')) packsScene();
 else if (q.get('anim')) animStrip(q.get('anim')!);
 else loader.load(`/models/ruckers/${id}.glb`, (gltf) => {
   const root = gltf.scene;
@@ -123,7 +125,7 @@ async function lineup() {
   (window as unknown as { ready: boolean }).ready = true;
 }
 
-/** Render a strip of frames of one motion: ?anim=walk|run|sprint|<pose>&frames=8&side=1 */
+/** Render a strip of frames of one motion: ?anim=march|shuffle|walk|<pose>&frames=8&rows=2 */
 async function animStrip(anim: string) {
   const gltf = await loader.loadAsync(`/models/ruckers/${id}.glb`);
   const root = gltf.scene;
@@ -138,10 +140,11 @@ async function animStrip(anim: string) {
   scene.add(root);
   const rig = new HumanRig(root);
   const drv = new MotionDriver(rig);
-  const speeds: Record<string, number> = { idle: 0, walk: 1.5, jog: 3.2, run: 6, sprint: 9.6 };
+  // real rucking speeds (m/s): an easy walk, the 15:00 min/mile march, the ruck shuffle
+  const speeds: Record<string, number> = { idle: 0, walk: 1.4, march: 1.8, shuffle: 2.3 };
   const pose = (speeds[anim] === undefined ? anim : 'run') as MotionPose;
   const speed = speeds[anim] ?? (anim === 'carry' ? 3.6 : 0);
-  const sprint = anim === 'sprint';
+  const sprint = anim === 'shuffle';
   const load = Number(q.get('load') ?? 0.5);
   const input = { dt: 1 / 60, speed, sprint, pose, grade: Number(q.get('grade') ?? 0), load, fatigue: Number(q.get('fatigue') ?? 0), limp: Number(q.get('limp') ?? 0), turn: 0 };
   for (let k = 0; k < 240; k++) drv.update(input);
@@ -282,5 +285,63 @@ async function propsGrid() {
     labels.push(`${it.name} ${t}t ${size.y.toFixed(1)}m`);
   });
   info.textContent = labels.join('  ·  ');
+  (window as unknown as { ready: boolean }).ready = true;
+}
+
+/**
+ * The four rucks on in-game bodies, with a flag pole on each mount:
+ * ?packs=1&vs=r4,r2,r7,r8&anim=march|shuffle|idle&phase=0.25
+ * Columns are the pack classes (10/20/30/45 lb); rows: rear three-quarter, side, close rear.
+ */
+async function packsScene() {
+  const lbs = [10, 20, 30, 45];
+  const vs = (q.get('vs') ?? id).split(',');
+  const ids = lbs.map((_, i) => vs[i % vs.length]);
+  await Promise.all([...new Set(ids), 'gear'].map((k) => loadModel(k)));
+  const anim = q.get('anim') ?? 'march';
+  const speed = anim === 'shuffle' ? 2.3 : anim === 'march' ? 1.8 : 0;
+  const phase = Number(q.get('phase') ?? 0.25);
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  renderer.setScissorTest(true);
+  // camera x, y, z and look-at height
+  const cams: [number, number, number, number][] = [
+    [-1.9, 1.75, -2.7, 1.1],
+    [3.1, 1.25, 0.0, 1.0],
+    [0.35, 1.3, -1.45, 1.12],
+  ];
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.0, 6), new THREE.MeshStandardMaterial({ color: '#d8d2c4' }));
+  pole.position.y = 0.5;
+  const labels: string[] = [];
+  lbs.forEach((lb, i) => {
+    const body = HumanBody.create(ids[i], 0, lb);
+    if (!body) return;
+    body.model.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.castShadow = true;
+      m.frustumCulled = false;
+    });
+    body.flagSocket.add(pole);
+    scene.add(body.model);
+    const input = { dt: 1 / 60, speed, sprint: anim === 'shuffle', pose: 'run' as MotionPose, grade: 0, load: lb / 45, fatigue: 0, limp: 0, turn: 0 };
+    for (let k = 0; k < 240; k++) body.update(input);
+    let guard = 0;
+    while (speed > 0 && Math.abs(body.motion.phase - phase) > 0.012 && guard++ < 3000) body.update(input);
+    const cw = w / lbs.length;
+    const ch = h / cams.length;
+    cams.forEach(([x, y, z, ly], r) => {
+      const cam = new THREE.PerspectiveCamera(r === 2 ? 28 : 30, cw / ch, 0.05, 50);
+      cam.position.set(x, y, z);
+      cam.lookAt(0, ly, 0);
+      renderer.setViewport(i * cw, h - (r + 1) * ch, cw, ch);
+      renderer.setScissor(i * cw, h - (r + 1) * ch, cw, ch);
+      renderer.render(scene, cam);
+    });
+    scene.remove(body.model);
+    labels.push(`${ids[i]} ${lb} lb`);
+  });
+  info.textContent = `packs (${anim}): ${labels.join('  ·  ')}`;
   (window as unknown as { ready: boolean }).ready = true;
 }

@@ -26,8 +26,10 @@ runner, the trail ahead, the next checkpoint and the pickups stand out from the 
 Genre and quality bar: trail and ultrarunning games such as *Beware the Chair*. We take
 the conventions: a chase camera behind a runner on a trail, finish arches with banners,
 aid stations staffed by volunteers in hi-vis, and runners who visibly tire. We do **not**
-take its look. Ours is warmer and brighter, with our own brand dressing and rucks on every
-back.
+take its look, and we do not take its running. Ours is warmer and brighter, with our own
+brand dressing and rucks on every back, and our ruckers march (see [5. Motion](#5-motion)).
+The game teaches rucking, so what the ruckers do on screen must be what a good rucker does
+on a trail.
 
 ## 3. Palette
 
@@ -39,7 +41,7 @@ All values are sRGB hex from `palette.json`.
 | Teams | `team_red` #e23b2e, `team_blue` #2f7fe0 | Rucker tees (tinted at runtime); must equal `TEAM_COLORS` **[check]** |
 | Staff | `hivis` #d6f52a, `reflective` #d9dde0 | Course-staff vests |
 | Kit | `kit_olive`, `kit_ranger`, `kit_coyote`, `kit_brown`, `kit_black`, `kit_charcoal`, `kit_sage` | Shorts and trousers; muted, outdoorsy. Rucker kit must use these **[check]** |
-| Gear | `ruck_coyote`, `ruck_ranger`, `ruck_black`, `ruck_multicam`, `webbing`, `buckle` | Rucks and straps |
+| Gear | `ruck_ranger`, `ruck_black`, `ruck_coyote`, `alice_od`, `alice_frame`, `webbing`, `webbing_charcoal`, `buckle`, `yomp_orange` | Rucks, frame and straps (see [Rucks](#rucks)) |
 | Course | `trail`, `grass`, `grass_dry`, `sand`, `mud`, `mud_wet`, `rock`, `water` | Terrain; the renderer's terrain table must stay within 12/255 **[check]** |
 | Vegetation | `pine`, `pine_dark`, `pine_light`, `bark`, `birch`, `birch_mark`, `leaf*`, `moss`, `grass_tip`, `grass_base` | Trees, bushes, rocks, grass tufts |
 | Event | `tent_red`, `tent_white`, `table_top`, `cooler`, `flag_tape`, `arch`, `wood`, `metal` | Aid stations, stakes, arch feet |
@@ -67,24 +69,72 @@ MakeHuman's proxy fitting, then recoloured and adjusted in code.
   a `kit_*` colour, trail shoes, optional cap. Ruckers have a `kit_top` material **[check]**.
 - **Course staff:** two cadre volunteers in a hi-vis vest with reflective bands, and a cap.
   They have a `kit_vest` material **[check]**.
-- **Gear:** a ruck sized by pack weight (`ruck_10` / `_20` / `_30` / `_45`), shoulder and
-  sternum straps fitted to each body, and a dark brand patch with the hex R mark. The team
-  flag pole rides in the ruck's top-left pocket (`*_mount_flag`) **[check]**, its cloth
-  trailing at 45 degrees so the chase camera sees it.
+- **Gear:** a ruck chosen by pack weight (see [Rucks](#rucks)), shoulder and sternum
+  straps fitted to each body, and a dark brand patch with the hex R mark. The team flag
+  pole rides at the ruck's top left (`*_mount_flag`) **[check]**: in the side pocket of
+  the slab rucks, on the frame of the ALICE pack. Its cloth trails at 45 degrees so the
+  chase camera sees it.
 - **Materials:** matte. Roughness at least 0.82, skin 0.62, no metalness except buckles
   **[check]**. No image textures: colour lives in materials and vertex colours, and the
   only runtime texture is the brand mark.
 - **Rig:** one 53-bone game skeleton shared by every part **[check]**, plus the sockets
   `socket_ruck`, `socket_head`, `socket_hand_l` and `socket_hand_r` **[check]**.
 
+### Rucks
+
+Four real rucking packs, recognisable by shape and colour, never by a logo
+([`blender/build_gear.py`](blender/build_gear.py)). A heavier class gets a bigger, more
+serious pack:
+
+| Class | Pack | Recognisable by |
+|---|---|---|
+| 10 lb / 5 kg, `ruck_10` | Compact slab ruck in `ruck_ranger` (GORUCK Rucker style) | A boxy slab with rounded corners, thinner at the top; a hook-and-loop field with the patch over three rows of sewn PALS webbing; grab handles top and bottom |
+| 20 lb / 10 kg, `ruck_20` | Classic slab ruck in `ruck_black` (GORUCK GR1 style) | The same build, a size up, with `webbing_charcoal` so the webbing reads on black |
+| 30 lb / 15 kg, `ruck_30` | Tall low-profile ruck in `ruck_coyote` (YOMP style) | A laser-cut slot panel instead of sewn webbing, a full hook-and-loop field, a zip-down front with `yomp_orange` pulls, twin side compression straps, padded hip-belt wings piped in orange |
+| 45 lb / 20 kg, `ruck_45` | Medium ALICE pack in `alice_od` (the classic US military rucksack) | The aluminium frame (`alice_frame`) showing at the sides and below the bag, with its shelf and kidney pad; a top flap with two straps; three external pockets with flaps and buckles |
+
+- **Unbranded:** no maker names, logos, labels or tags on any pack. The one mark is the
+  game's brand patch.
+- **The patch is 3:2** and its outer face maps to the whole brand-mark canvas
+  (`patch()` in the script, `patchMaterial()` in `src/render/assets.ts`). Keep both at 3:2.
+- **Fit:** the contact face sits at the origin and the pack extends behind the body. The
+  slab and YOMP-style rucks ride high, between the shoulder blades; the ALICE pack rides
+  low, its kidney pad on the lower back. No part may clip the hips, buttocks or swinging
+  arms in the march or the shuffle; check with `/lookdev.html?packs=1&vs=r4,r2,r7,r8`.
+
 ## 5. Motion
 
 All animation is procedural (`src/render/human/motion.ts`), driven by the simulation.
 
-- Cadence follows ground speed: about 120 steps a minute walking, 175 running and 205
-  sprinting. The stride matches speed, so feet never slide.
-- Load shows: the body leans further forward with a heavier pack, about 11 degrees more at
-  45 lb. It leans into hills, uphill and down.
+**Ruckers march; they never run.** Running under load multiplies the forces on knees,
+ankles and shins (see the sources below), and the game teaches rucking. There are two
+gaits:
+
+| Gait | When | Speed (20 lb, trail) | HUD pace | Cadence |
+|---|---|---|---|---|
+| March | Always, by default | 1.79 m/s | 15:00 min/mile, 9:19 min/km | ~130 steps/min |
+| Ruck shuffle | Shift or the SHUFFLE button, in bursts | 2.24 m/s | 12:00 min/mile | ~178 steps/min |
+
+- **Speeds are real rucking speeds** (`src/shared/constants.ts`). The march is the US Army
+  standard of 12 miles in 3 hours; the shuffle is a strong selection-course pace. A
+  heavier pack slows the march (45 lb: about 17:00 min/mile) and terrain slows it further.
+- **Time and distance are compressed by the same factor** (`TRAIL_SCALE`: 1 real second
+  is 1 trail minute, 1 m in the world is 60 m of trail), so a 4-minute round is a 4-hour
+  ruck and the HUD pace is the pace you see on screen.
+- **The march:** a brisk walk with a heel strike, a near-straight knee at contact and
+  about 58 degrees of knee bend in the swing. One foot is always on the ground.
+- **The ruck shuffle:** short, quick, low steps (about 0.77 m against the march's 0.83 m),
+  a midfoot landing with the knee already bent, feet kept low (the swing knee bends about
+  70 degrees, where a run passes 100),
+  elbows bent to about 80 degrees with a compact swing, and a slight forward lean. Only a
+  small lift, never a running flight phase. Shuffling longer than 8 seconds breaks form:
+  the HUD says so and the stamina cost climbs to double.
+- **Feet under the hips:** feet land about 15 cm apart (`STEP_HALF_WIDTH`). The
+  MakeHuman rest pose stands with the feet 40 cm apart, so the driver turns the legs in
+  (`footIn`) and rolls the feet flat. Never a wide, bow-legged stance.
+- The stride matches speed, so feet never slide.
+- Load shows: the body leans further forward with a heavier pack, about 8 degrees more at
+  45 lb, and the knees bend a little more. It leans into hills, uphill and down.
 - Fatigue shows: below 60 stamina the head drops and the arm swing shortens. A bonk is a
   hands-on-knees stop.
 - A blister becomes a limp; fixing it is a crouch to tape the foot.
@@ -97,6 +147,22 @@ All animation is procedural (`src/render/human/motion.ts`), driven by the simula
 - The course is never dead still: trees, bushes and grass sway in the wind, with gust
   waves rolling across the field (`aSway` weights in `src/render/decor.ts`). Far trees,
   rocks and course furniture stay put.
+
+Sources for the paces, the gaits and the load-carriage risks:
+- Paces and standards: [Ruck march (Wikipedia)](https://en.wikipedia.org/wiki/Ruck_march),
+  [Army ruck march standards (Combat Fitness)](https://www.combatfitness.co/post/ruck-march-army-standards),
+  [GORUCK: ruck march standards](https://www.goruck.com/blogs/news-stories/ruck-march-standards),
+  [GORUCK: the 12-mile ruck](https://www.goruck.com/blogs/news-stories/12-mile-ruck),
+  [SOFREP: rucking tips, hills and a 45 lb ruck](https://sofrep.com/specialoperations/rucking-tips-revisiting-hills-45-lb-ruck/),
+  [British Army Annual Fitness Test (Wikipedia)](https://en.wikipedia.org/wiki/Annual_Fitness_Test),
+  [GORUCK City Ruck events](https://www.goruck.eu/pages/city-rucks).
+- Technique: [Military.com: fundamentals of rucking](https://www.military.com/military-fitness/general-fitness/running-and-cardio/fundamentals-rucking),
+  [GORUCK: rucking tips](https://www.goruck.com/blogs/news-stories/rucking-tips),
+  [HPRC: load carriage strategies](https://www.hprc-online.org/physical-fitness/training-performance/load-carriage-strategies),
+  [The airborne shuffle](https://www.thewholehealthpractice.com/post/the-airborne-shuffle-why-faster-isn-t-always-better-when-rucking-with-a-heavy-pack).
+- Load and injury: [Xu et al. 2017, tibial stress walking and running with load](https://pmc.ncbi.nlm.nih.gov/articles/PMC5363036),
+  [PubMed 32058282](https://pubmed.ncbi.nlm.nih.gov/32058282/),
+  [PubMed 28330449](https://pubmed.ncbi.nlm.nih.gov/28330449/).
 
 ## 6. The course
 
@@ -181,12 +247,23 @@ item lists the usual cause.
 
 **People**
 - *T-pose or bind pose on screen:* the model was shown before its first motion update.
+- *Running under a ruck (flight phase, high knees, long reach, fists pumping):* a gait
+  table or a speed beyond `MAX_SPEED`. Ruckers march or shuffle, never run.
+- *Riding a horse (feet wide apart, bowed legs):* the rest pose's A-stance leaking
+  through; `footIn` or `STEP_HALF_WIDTH` in `motion.ts`.
+- *HUD pace that doesn't match the speed on screen:* `MI_PER_UNIT` is not
+  `TRAIL_SCALE / 1609.344`, or a speed constant drifted from the table in section 5.
 - *Feet sliding (moonwalking):* stride or cadence out of step with ground speed.
 - *Arms through the torso or ruck:* swing amplitude or clavicle too wide for the build.
 - *Plastic or shiny skin and clothes:* roughness below 0.6, or metalness on fabric **[check]**.
 - *Tee not in the team colour:* `kit_top` missing or not neutral **[check]**.
 - *Feet floating or sunk:* root offset against ground height.
 - *Flag pole growing out of the spine:* the ruck's flag mount was lost in optimization **[check]**.
+- *A maker's name or logo on a pack:* packs are unbranded; the only mark is our patch.
+- *Only a corner of the hex mark on the patch:* the patch box lost its face-mapped UVs, or
+  the canvas is not 3:2.
+- *A pack floating off the back, or its frame through the hips:* the ruck's drop or depth
+  in `build_gear.py`, or the body's `socket_ruck`.
 - *Carried rucker clipping through the carrier's head, or legs sticking out stiffly:* carry
   poses or placement.
 - *A black back when running into the sun:* fill light missing.
@@ -227,7 +304,9 @@ item lists the usual cause.
 - **Look:** `npm run dev`, then open `/lookdev.html`:
   - `?v=r3&view=quad` shows a character from four sides.
   - `?lineup=1` shows every character.
-  - `?anim=run&load=1` shows a motion strip.
+  - `?anim=march&load=1` (or `shuffle`, `walk`) shows a motion strip: side view on top,
+    rear view below.
+  - `?packs=1&vs=r4,r2,r7,r8&anim=shuffle` shows the four rucks on bodies, mid-stride.
   - `?carry=1&v=r2&rider=r6` shows the buddy carry.
   - `?props=1&only=tent,arch_cp` shows props.
 - **Adding an asset:**
@@ -261,12 +340,12 @@ download). The sound board page (`soundboard/`, built with `npm run soundboard` 
 
 | Layer | Level | Notes |
 |---|---|---|
-| Footsteps at ruck pace | about −27 dB | sprint about 3 dB louder; heavier packs a little louder |
-| Breathing | −32 dB at ruck pace, −28 dB sprinting | spent breathing gets a faint voiced edge |
+| Footsteps at the march | about −27 dB | the ruck shuffle about 3 dB louder; heavier packs a little louder |
+| Breathing | −32 dB on the march, −28 dB shuffling | spent breathing gets a faint voiced edge |
 | Ambience beds | −32 to −37 dB | wind louder in the open, birds and leaves in the woods |
 | Music | about −25 dB | the mute toggle is separate from effects |
 | Pickups and small rewards | −16 to −20 dB | |
-| Big moments (GO, lap, flag down, final push) | −11 to −13 dB | the master compressor and limiter catch the peaks |
+| Big moments (GO, time hack, flag down, final push) | −11 to −13 dB | the master compressor and limiter catch the peaks |
 
 **Sounds-wrong checklist**
 - *Machine-gun footsteps:* the same take twice in a row; every surface needs several takes.

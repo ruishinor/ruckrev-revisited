@@ -1,5 +1,10 @@
-// Procedural motion for ruckers: a data-driven gait (walk / run / sprint
-// stride tables from typical human joint-angle curves) plus blended poses.
+// Procedural motion for ruckers: a data-driven gait (loaded march and ruck
+// shuffle stride tables from typical human joint-angle curves) plus blended poses.
+//
+// Rucking is walking under load, never running (art/STYLE.md, section 5): the
+// march is a brisk heel-strike walk at ~130 steps/min; the ruck shuffle is short,
+// quick, low steps at ~175/min with a midfoot landing and the swing foot kept low.
+// Feet track under the hips, not out at the rest pose's A-stance.
 //
 // Everything is driven by game state, not baked clips, so stride length and
 // cadence follow the real speed, heavier packs lean further forward, slopes
@@ -30,21 +35,21 @@ export interface MotionInput {
 
 // Stride tables: 10 samples per stride, phase 0 = this leg's foot strike. Degrees.
 // hip: + flexion (thigh forward); knee: + flexion; ankle: + dorsiflexion (toes up).
-const WALK = {
+// Loaded march: a brisk walk, heel strike, a little extra knee bend under the pack.
+const MARCH = {
   hip: [24, 19, 11, 3, -5, -9, -5, 9, 22, 27],
-  knee: [4, 15, 13, 7, 4, 9, 36, 58, 42, 12],
+  knee: [6, 18, 16, 9, 6, 11, 38, 58, 42, 12],
   ankle: [0, -6, 3, 8, 10, 4, -14, -10, -1, 2],
 };
-const RUN = {
-  hip: [32, 20, 6, -8, -14, -5, 15, 35, 46, 41],
-  knee: [22, 40, 31, 16, 22, 58, 96, 108, 70, 32],
-  ankle: [4, 16, 8, -16, -26, -10, 2, 12, 12, 8],
+// Ruck shuffle: short, quick, low steps. Midfoot landing, barely any flight, and
+// the swing foot stays low: the knee bends ~70 deg at most where a run passes 100.
+const SHUFFLE = {
+  hip: [20, 14, 7, 0, -7, -11, -3, 12, 21, 23],
+  knee: [16, 30, 33, 24, 17, 30, 56, 68, 50, 26],
+  ankle: [3, 12, 15, 9, -9, -16, -4, 6, 8, 5],
 };
-const SPRINT = {
-  hip: [42, 28, 10, -8, -16, -2, 26, 52, 62, 54],
-  knee: [26, 44, 32, 18, 34, 78, 118, 124, 84, 40],
-  ankle: [6, 18, 6, -20, -30, -10, 4, 14, 14, 10],
-};
+/** Half the step width: feet land ~15 cm apart, under the body (a loaded walk widens it a little). */
+const STEP_HALF_WIDTH = 0.075;
 
 /** Periodic Catmull-Rom through evenly spaced samples. */
 function curve(t: readonly number[], p: number): number {
@@ -113,9 +118,10 @@ const POSES: MotionPose[] = ['bonk', 'carry', 'carried', 'fix', 'burpee', 'celeb
 export class MotionDriver {
   phase = Math.random();
   private t = Math.random() * 10;
-  private runW = 0;
-  private sprintW = 0;
+  private shufW = 0;
   private moveW = 0;
+  /** Hip abduction that brings the feet in from the rest A-stance to under the hips (deg, outward +). */
+  private footIn = 0;
   private bank = 0;
   private lean = 0;
   private breath = 0;
@@ -131,6 +137,14 @@ export class MotionDriver {
   private lastHalf = 0;
 
   constructor(private rig: HumanRig) {
+    const hipP = rig.restModelPos('thigh_l');
+    const footP = rig.restModelPos('foot_l');
+    if (hipP && footP && hipP.y > footP.y) {
+      const drop = hipP.y - footP.y;
+      const restAbd = Math.atan2(footP.x - hipP.x, drop); // MakeHuman rests at ~5.7 deg outward
+      const want = Math.atan2(STEP_HALF_WIDTH - Math.abs(hipP.x), drop);
+      this.footIn = (want - restAbd) / D;
+    }
     for (const k of POSES) {
       this.poseW[k] = 0;
       this.poseT[k] = 0;
@@ -146,72 +160,73 @@ export class MotionDriver {
     const dt = Math.min(i.dt, 0.1);
     this.t += dt;
     const v = Math.max(0, i.speed);
-    this.runW = approach(this.runW, smooth(2.3, 3.6, v), dt * 6);
-    this.sprintW = approach(this.sprintW, i.sprint && v > 5.5 ? 1 : 0, dt * 4);
+    this.shufW = approach(this.shufW, i.sprint && v > 1.2 ? 1 : 0, dt * 5);
     this.moveW = approach(this.moveW, smooth(0.15, 0.9, v), dt * 8);
-    this.exert = approach(this.exert, i.sprint ? 1 : v > 3 ? 0.5 : 0.1, dt * 0.4);
-    const run = this.runW;
-    const sprintW = this.sprintW;
+    this.exert = approach(this.exert, i.sprint ? 1 : v > 1.2 ? 0.45 : 0.1, dt * 0.4);
+    const shuf = this.shufW;
     const mw = this.moveW;
 
-    // cadence: steps per second rises with speed (about 120 spm walking, 175 running, 205 sprinting)
-    const fStep = clamp(1.7 + 0.24 * v - 0.006 * v * v, 1.6, 3.6);
+    // cadence: a march at ~107-134 steps/min by speed, the shuffle at ~175-180
+    const fMarch = clamp(1.45 + 0.42 * v, 1.5, 2.45);
+    const fShuffle = clamp(2.7 + 0.12 * v, 2.75, 3.1);
+    const fStep = lerp(fMarch, fShuffle, shuf);
     const pR = (this.phase + 0.5) % 1;
     const rStance = pR < 0.4 ? 1 : 0;
     const limpRate = 1 + i.limp * 0.45 * rStance;
     if (v > 0.12) this.phase = (this.phase + (dt * fStep * limpRate) / 2) % 1;
     const half = this.phase < 0.5 ? 0 : 1;
-    if (half !== this.lastHalf && v > 0.5) this.onStep?.(half as 0 | 1, clamp(v / 9, 0.2, 1));
+    if (half !== this.lastHalf && v > 0.5) this.onStep?.(half as 0 | 1, clamp(v / 2.7, 0.2, 1));
     this.lastHalf = half;
 
+    // the shuffle's steps are shorter than the march's (~0.77 m vs ~0.83 m): quick and low
     const stepLen = v / fStep;
-    const kWalk = clamp(stepLen / 0.72, 0, 1.25);
-    const kRun = clamp(stepLen / 1.9, 0.55, 1.2);
+    const kMarch = clamp(stepLen / 0.72, 0, 1.25);
+    const kShuf = clamp(stepLen / 0.76, 0.6, 1.15);
     const g = this.g;
     const legAngles = (p: number) => {
-      const wHip = curve(WALK.hip, p) * kWalk;
-      const wKnee = curve(WALK.knee, p) * kWalk;
-      const wAnk = curve(WALK.ankle, p) * kWalk;
-      const rHip = lerp(curve(RUN.hip, p), curve(SPRINT.hip, p), sprintW) * kRun;
-      const rKnee = lerp(curve(RUN.knee, p), curve(SPRINT.knee, p), sprintW) * kRun;
-      const rAnk = lerp(curve(RUN.ankle, p), curve(SPRINT.ankle, p), sprintW) * kRun;
-      return [lerp(wHip, rHip, run) * mw + 2, lerp(wKnee, rKnee, run) * mw + 5 + i.load * 4, lerp(wAnk, rAnk, run) * mw + 2];
+      const mHip = curve(MARCH.hip, p) * kMarch;
+      const mKnee = curve(MARCH.knee, p) * kMarch;
+      const mAnk = curve(MARCH.ankle, p) * kMarch;
+      const sHip = curve(SHUFFLE.hip, p) * kShuf;
+      const sKnee = curve(SHUFFLE.knee, p) * kShuf;
+      const sAnk = curve(SHUFFLE.ankle, p) * kShuf;
+      return [lerp(mHip, sHip, shuf) * mw + 2, lerp(mKnee, sKnee, shuf) * mw + 5 + i.load * 4, lerp(mAnk, sAnk, shuf) * mw + 2];
     };
     const [hl, kl, al] = legAngles(this.phase);
     const [hr, kr, ar] = legAngles(pR);
     g.hip[0] = hl;
     g.hip[2] = hr;
-    g.hip[1] = 2;
-    g.hip[3] = 2;
+    g.hip[1] = this.footIn;
+    g.hip[3] = this.footIn;
     g.knee[0] = kl;
     g.knee[1] = kr * (1 - i.limp * 0.25);
     g.ankle[0] = al;
     g.ankle[1] = ar;
     g.toe[0] = g.toe[1] = 0;
 
-    // arms swing opposite to the legs
-    const amp = lerp(17 * Math.min(kWalk, 1.1), lerp(34, 52, sprintW), run) * mw * (1 - 0.45 * i.fatigue);
+    // arms swing opposite to the legs: relaxed on the march, compact and bent in the shuffle
+    const amp = lerp(15 * Math.min(kMarch, 1.1), 24, shuf) * mw * (1 - 0.45 * i.fatigue);
     const c = Math.cos(2 * Math.PI * this.phase);
-    const adduct = -(this.rig.armRestAbd / D - 9 + run * 2);
-    g.sh[0] = -amp * c + run * 6;
+    const adduct = -(this.rig.armRestAbd / D - 9 + shuf * 2);
+    g.sh[0] = -amp * c + shuf * 4;
     g.sh[1] = adduct;
     g.sh[2] = 0;
-    g.sh[3] = amp * c + run * 6;
+    g.sh[3] = amp * c + shuf * 4;
     g.sh[4] = adduct;
     g.sh[5] = 0;
-    const elbowBase = lerp(18, lerp(84, 96, sprintW), run) - this.rig.elbowRestFlex / D;
+    const elbowBase = lerp(22, 78, shuf) - this.rig.elbowRestFlex / D;
     g.elbow[0] = elbowBase + Math.max(0, -c) * amp * 0.35;
     g.elbow[1] = elbowBase + Math.max(0, c) * amp * 0.35;
     g.wrist[0] = g.wrist[1] = 6;
-    g.clav[0] = g.clav[1] = run * 3 - i.fatigue * 4;
+    g.clav[0] = g.clav[1] = shuf * 2 - i.fatigue * 4;
 
-    // pelvis and trunk
-    const yawAmp = lerp(5, lerp(9, 12, sprintW), run) * mw;
-    g.pelvis[0] = run * 5 + i.load * 3;
+    // pelvis and trunk: lean from the ankles under the pack (~5 deg light, ~11 deg at 45 lb)
+    const yawAmp = lerp(5, 6, shuf) * mw;
+    g.pelvis[0] = shuf * 3 + i.load * 3;
     g.pelvis[1] = -yawAmp * c;
     this.bank = approach(this.bank, clamp(-i.turn * v * 1.4, -14, 14), dt * 5);
     g.pelvis[2] = this.bank + i.limp * 5 * rStance;
-    const leanTarget = lerp(3, lerp(9, 17, sprintW), run) * mw + i.load * 11 + clamp(i.grade, -0.3, 0.45) * 34 + i.fatigue * 7;
+    const leanTarget = lerp(3, 7, shuf) * mw + i.load * 8 + clamp(i.grade, -0.3, 0.45) * 34 + i.fatigue * 7;
     this.lean = approach(this.lean, leanTarget, dt * 4);
     this.breath += dt * lerp(1.6, 5.5, this.exert);
     g.spine[0] = this.lean + Math.sin(this.breath) * lerp(0.8, 2.2, this.exert);
@@ -222,13 +237,14 @@ export class MotionDriver {
     g.head[1] = -g.spine[1] * 0.5;
     g.head[2] = 0;
 
-    // keep the stance foot on the ground (closed-form leg kinematics), plus a flight bob when running
+    // keep the stance foot on the ground (closed-form leg kinematics); the shuffle has
+    // only a small lift, never a running flight phase
     const drop = (h: number, k: number) => this.rig.thigh + this.rig.shin - (this.rig.thigh * Math.cos(h * D) + this.rig.shin * Math.cos((h - k) * D));
     const ground = -Math.min(drop(hl, kl), drop(hr, kr));
-    const walkBob = -0.02 * Math.cos(4 * Math.PI * this.phase);
-    const runBob = 0.035 * Math.max(0, Math.cos(4 * Math.PI * (this.phase - 0.4)));
+    const marchBob = -0.022 * Math.cos(4 * Math.PI * this.phase);
+    const shufBob = 0.026 * Math.max(0, Math.cos(4 * Math.PI * (this.phase - 0.38)));
     g.off[0] = 0;
-    g.off[1] = lerp(ground + walkBob * mw, ground * 0.7 + runBob * mw, run);
+    g.off[1] = lerp(ground + marchBob * mw, ground * 0.85 + shufBob * mw, shuf);
     g.off[2] = 0;
 
     // ---- poses -------------------------------------------------------------
@@ -412,8 +428,9 @@ export class MotionDriver {
     r.set('thigh_r', AX, -j.hip[2] * D, AZ, -j.hip[3] * D);
     r.set('calf_l', AX, j.knee[0] * D);
     r.set('calf_r', AX, j.knee[1] * D);
-    r.set('foot_l', AX, -j.ankle[0] * D);
-    r.set('foot_r', AX, -j.ankle[1] * D);
+    // counter-roll the feet by the hip abduction so the soles stay flat on the ground
+    r.set('foot_l', AX, -j.ankle[0] * D, AZ, -j.hip[1] * D);
+    r.set('foot_r', AX, -j.ankle[1] * D, AZ, j.hip[3] * D);
     r.set('ball_l', AX, -j.toe[0] * D);
     r.set('ball_r', AX, -j.toe[1] * D);
     // relaxed loose fists

@@ -222,7 +222,7 @@ label.check input { width: 22px; height: 22px; margin-top: 1px; accent-color: va
 .joy { position: absolute; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; background: rgba(8, 13, 16, 0.35); border: 2px solid rgba(255, 255, 255, 0.35); pointer-events: none; opacity: 0; transition: opacity 0.15s; }
 .joy.on { opacity: 1; }
 .joy .lockring { position: absolute; inset: -40px; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, 0.35); transition: border-color 0.15s, box-shadow 0.15s; }
-.joy .lockring::after { content: 'RUN LOCK'; position: absolute; top: -22px; left: 50%; transform: translateX(-50%); font-family: var(--cond); font-weight: 900; font-style: italic; font-size: 13px; letter-spacing: 0.08em; color: rgba(255, 255, 255, 0.6); white-space: nowrap; }
+.joy .lockring::after { content: 'MARCH LOCK'; position: absolute; top: -22px; left: 50%; transform: translateX(-50%); font-family: var(--cond); font-weight: 900; font-style: italic; font-size: 13px; letter-spacing: 0.08em; color: rgba(255, 255, 255, 0.6); white-space: nowrap; }
 .joy.armed .lockring { border: 3px solid var(--gold); box-shadow: 0 0 22px rgba(255, 210, 74, 0.65); }
 .joy.armed .lockring::after { color: var(--gold); }
 .joy.locked .lockring { border: 3px solid var(--gold); }
@@ -236,7 +236,6 @@ label.check input { width: 22px; height: 22px; margin-top: 1px; accent-color: va
 .tbtn svg { width: 26px; height: 26px; }
 .tbtn.down { transform: scale(0.92); background: rgba(196, 42, 31, 0.7); }
 .tbtn.sprint { width: 96px; height: 96px; right: 0; bottom: 0; font-size: 17px; border-color: rgba(255, 210, 74, 0.7); }
-.tbtn.sprint.lock { background: rgba(255, 210, 74, 0.35); }
 .tbtn.carry { width: 66px; height: 66px; right: 104px; bottom: 4px; }
 .tbtn.pass { width: 66px; height: 66px; right: 92px; bottom: 82px; }
 .tbtn.fix { width: 72px; height: 72px; right: 14px; bottom: 112px; }

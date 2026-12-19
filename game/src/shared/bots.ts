@@ -1,7 +1,7 @@
 // AI ruckers. They follow the trail, chase water and gold, pace themselves,
 // tape hotspots (most of the time), protect the flag and carry teammates.
 
-import { CARRY_RADIUS, FLAG_PASS_RADIUS } from './constants';
+import { CARRY_RADIUS, FLAG_PASS_RADIUS, SHUFFLE_FORM_SECONDS } from './constants';
 import type { Host, HPlayer } from './host';
 import { dist2, mulberry32 } from './math';
 import type { MoveIntent } from './physics';
@@ -210,12 +210,14 @@ export function botThink(host: Host, p: HPlayer, dt: number): BotThought {
     }
   }
 
-  // Pace with hysteresis.
+  // Pace with hysteresis, in bursts: a ruck shuffle lasts a few seconds, then
+  // the bot marches until its form has recovered (shuffleT back to 0).
   const startAt = 90 - 32 * b.aggr - (host.isFinalPush ? 25 : 0);
   const stopAt = 42 - 26 * b.aggr - (host.isFinalPush ? 22 : 0);
+  const burst = SHUFFLE_FORM_SECONDS * (0.55 + 0.45 * b.aggr);
   if (b.sprinting) {
-    if (m.stamina < stopAt) b.sprinting = false;
-  } else if (m.stamina > startAt) {
+    if (m.stamina < stopAt || m.shuffleT > burst) b.sprinting = false;
+  } else if (m.stamina > startAt || (m.shuffleT === 0 && m.stamina > stopAt + 18 && b.aggr > 0.35)) {
     b.sprinting = true;
   }
   let sprint = b.sprinting;

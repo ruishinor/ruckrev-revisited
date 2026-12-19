@@ -66,6 +66,8 @@ export interface CadreState {
   type: CadreType;
   text: string;
   ends: number;
+  /** Total length of the order in seconds (for the countdown bar). */
+  dur: number;
 }
 
 /** [n, x, z, heading, speed, flags, stamina, score, cpNext, partner, streak, hotspotT, fixProgress, laps] */
@@ -112,6 +114,8 @@ export interface PlayerStats {
   cadreWins: number;
   maxStreak: number;
   checkpoints: number;
+  /** Seconds spent in a ruck shuffle burst. */
+  shuffleSeconds: number;
 }
 
 /** Where the score came from. base is the literal weight x distance carried. */
@@ -173,6 +177,7 @@ export function emptyStats(): PlayerStats {
     surges: 0,
     hotspots: 0,
     hotspotsFixed: 0,
+    shuffleSeconds: 0,
     blisters: 0,
     flagSaves: 0,
     flagSeconds: 0,

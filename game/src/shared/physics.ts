@@ -1,6 +1,7 @@
 // Movement and stamina model shared by bots (on the host) and the local player
 // (on each client). The numbers encode the rucking lessons: weight, terrain,
-// slope and pace all cost stamina; standing still recovers it.
+// slope and pace all cost stamina; standing still recovers it. The fastest gait
+// is the ruck shuffle ("sprint" in code), and it only pays in short bursts.
 
 import {
   ACCEL,
@@ -12,10 +13,12 @@ import {
   CARRY_SPEED_MUL,
   DECEL,
   FLAG_DRAIN_MUL,
-  MIN_SPRINT_STAMINA,
+  MIN_SHUFFLE_STAMINA,
   REST_REGEN,
-  SPRINT_DRAIN,
-  SPRINT_MUL,
+  SHUFFLE_DRAIN,
+  SHUFFLE_FORM_MAX,
+  SHUFFLE_FORM_SECONDS,
+  SHUFFLE_MUL,
   STAMINA_MAX,
   TURN_RATE,
   WALK_DRAIN,
@@ -34,7 +37,10 @@ export interface Mover {
   stamina: number;
   bonkT: number;
   wet: number;
+  /** In a ruck shuffle burst this step. */
   sprinting: boolean;
+  /** Seconds of continuous shuffle; past SHUFFLE_FORM_SECONDS form breaks down. */
+  shuffleT: number;
   moving: boolean;
   speed: number;
   grade: number;
@@ -85,6 +91,7 @@ export function makeMover(x: number, z: number, heading: number, world: World): 
     bonkT: 0,
     wet: 0,
     sprinting: false,
+    shuffleT: 0,
     moving: false,
     speed: 0,
     grade: 0,
@@ -96,7 +103,15 @@ export function makeMover(x: number, z: number, heading: number, world: World): 
 export const loadFactor = (lb: number) => 0.45 + 0.03 * lb;
 /** Top-speed multiplier of pack weight. 10 lb 1.015, 45 lb 0.857. */
 export const weightSpeedMul = (lb: number) => clamp(1.06 - 0.0045 * lb, 0.7, 1.05);
-export const MAX_SPEED = WALK_SPEED * SPRINT_MUL * 1.16;
+export const MAX_SPEED = WALK_SPEED * SHUFFLE_MUL * 1.16;
+
+/** Full-stick speed on flat trail for a pack, marching or in a ruck shuffle burst (m/s). */
+export const gaitSpeed = (packLb: number, shuffle: boolean) => WALK_SPEED * (shuffle ? SHUFFLE_MUL : 1) * weightSpeedMul(packLb);
+
+/** Shuffle drain multiplier: 1 for a short burst, climbing to SHUFFLE_FORM_MAX as form breaks down. */
+export function shuffleFormMul(shuffleT: number): number {
+  return 1 + (SHUFFLE_FORM_MAX - 1) * clamp((shuffleT - SHUFFLE_FORM_SECONDS) / 8, 0, 1);
+}
 
 function slopeSpeedMul(grade: number): number {
   if (grade > 0) return Math.max(0.45, 1 - 1.6 * grade);
@@ -142,11 +157,9 @@ export function stepMover(m: Mover, mods: MoverMods, intent: MoveIntent, dt: num
   const grade = (world.heightAt(m.x + dirx * 1.5, m.z + dirz * 1.5) - h0) / 1.5;
   m.grade = grade;
 
-  const canSprint = intent.sprint && !bonked && !mods.carrying && m.stamina > MIN_SPRINT_STAMINA && mag > 0.3;
+  const canSprint = intent.sprint && !bonked && !mods.carrying && m.stamina > MIN_SHUFFLE_STAMINA && mag > 0.3;
   let target =
-    WALK_SPEED *
-    (canSprint ? SPRINT_MUL : 1) *
-    weightSpeedMul(mods.packLb) *
+    gaitSpeed(mods.packLb, canSprint) *
     T.speed *
     slopeSpeedMul(grade) *
     (mods.blister ? BLISTER_SPEED_MUL : 1) *
@@ -194,6 +207,8 @@ export function stepMover(m: Mover, mods: MoverMods, intent: MoveIntent, dt: num
   m.speed = Math.hypot(m.vx, m.vz);
   m.moving = m.speed > 0.6;
   m.sprinting = canSprint && m.moving;
+  // Form recovers twice as fast as it slips: march a few seconds between bursts.
+  m.shuffleT = m.sprinting ? m.shuffleT + dt : Math.max(0, m.shuffleT - dt * 2);
 
   if (m.speed > 0.3) {
     const want = Math.atan2(m.vx, m.vz);
@@ -213,7 +228,7 @@ export function stepMover(m: Mover, mods: MoverMods, intent: MoveIntent, dt: num
   } else if (!m.moving) {
     m.stamina += REST_REGEN * dt;
   } else {
-    const effort = m.sprinting ? SPRINT_DRAIN : WALK_DRAIN * clamp(m.speed / WALK_SPEED, 0.3, 1.3);
+    const effort = m.sprinting ? SHUFFLE_DRAIN * shuffleFormMul(m.shuffleT) : WALK_DRAIN * clamp(m.speed / WALK_SPEED, 0.3, 1.3);
     const drain =
       effort *
       loadFactor(mods.packLb + mods.extraLb) *

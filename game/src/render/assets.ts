@@ -187,16 +187,20 @@ export function instantiateRuck(packLb: number): { ruck: THREE.Object3D; mount: 
 }
 
 let patchMat: THREE.MeshStandardMaterial | null = null;
-/** The brand patch on every ruck: the hex mark on a dark ground, redrawn when the logo image arrives. */
+/**
+ * The brand patch on every ruck: the hex mark on a dark ground, redrawn when the logo image
+ * arrives. 3:2 like the patches (build_gear.py maps a patch's outer face to the whole canvas).
+ */
 function patchMaterial(): THREE.MeshStandardMaterial {
   if (patchMat) return patchMat;
   const c = document.createElement('canvas');
-  c.width = c.height = 128;
+  c.width = 192;
+  c.height = 128;
   const draw = () => {
     const ctx = c.getContext('2d')!;
     ctx.fillStyle = '#16191b';
-    ctx.fillRect(0, 0, 128, 128);
-    drawMark(ctx, 64, 64, 112);
+    ctx.fillRect(0, 0, c.width, c.height);
+    drawMark(ctx, c.width / 2, c.height / 2, 112);
   };
   draw();
   const tex = new THREE.CanvasTexture(c);

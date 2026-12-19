@@ -1,6 +1,6 @@
 // Menu screens (DOM overlays above the 3D scene). Each show* call replaces the #ui layer.
 import { sfx } from '../audio/sfx';
-import { KG_WEIGHTS, LB_WEIGHTS, MATCH_SECONDS, TEAM_COLORS, TEAM_NAMES, WEIGHT_LABELS, type Unit } from '../shared/constants';
+import { KG_WEIGHTS, LB_WEIGHTS, MATCH_SECONDS, TEAM_COLORS, TEAM_NAMES, WALK_SPEED, WEIGHT_LABELS, type Unit } from '../shared/constants';
 import { fmtAvgPace, fmtDist, fmtInt, ordinal, packLabel, packLb, paceUnit, scoreIn, scoreUnit, scoreUnitLong, tierFor } from '../shared/format';
 import { loadFactor, weightSpeedMul } from '../shared/physics';
 import type { LobbyPlayer, Mode, Phase, ResultRow, TeamResult } from '../shared/protocol';
@@ -606,20 +606,20 @@ export function showHowTo(o: { touch: boolean; unit: Unit; onBack(): void }) {
       <div class="howto">
         <div><b>Score = weight × distance</b>Every step scores ${u === 'kg-km' ? 'kilogram-kilometres (kg-km)' : 'pound-miles (lb-mi)'}: pack weight times distance. 4-minute rounds.</div>
         <div><b>Pick your pack</b>10 / 20 / 30 / 45 lb (5 / 10 / 15 / 20 kg). Heavier scores more per mile but drains stamina faster.</div>
-        <div><b>Stamina</b>Walking is sustainable, sprinting burns. Hit zero and you <i>bonk</i>: slow, and your streak is gone.</div>
+        <div><b>Pace &amp; stamina</b>A steady march (about 15 min/mile, 9:19 /km) is sustainable. The ruck shuffle is faster but burns, and a long one breaks your form: use it in bursts. Hit zero and you <i>bonk</i>: slow, and your streak is gone.</div>
         <div><b>Terrain</b>Sand, mud, water and hills slow you and cost energy. Sometimes the firm ground beside the trail is faster.</div>
         <div><b>Water &amp; electrolytes</b>Blue bottles restore stamina. Orange packs halve your drain for a while. Gold plates: double points for 10 s.</div>
         <div><b>Hotspots &amp; blisters</b>A hotspot warning means stop and tape it (hold FIX) within 8 s, or it becomes a blister: −25% speed until fixed. Wet feet blister faster.</div>
         <div><b>The flag</b>Your team's flag must never touch the ground. Carrier scores ×1.3. Pass it before you run dry; if it falls, catch it! If it lands: burpees for everyone.</div>
         <div><b>Buddy carry</b>Teammate bonked or struggling? Get close and CARRY: their body weight counts for your score, and they recover on your shoulders.</div>
-        <div><b>Streak &amp; final push</b>Keep moving for streak multipliers (up to ×1.9). Cadre orders pop up mid-round. Last 30 s: everything scores ×2.</div>
+        <div><b>Streak &amp; final push</b>Keep moving for streak multipliers (up to ×1.9). Cadre orders pop up mid-round, like a time hack: the next mile under 13:30. Last 30 s: everything scores ×2.</div>
         <div><b>Controls</b>${
           o.touch
-            ? 'Left thumb: joystick. Push past the dashed ring and let go for RUN LOCK (auto-run; drag the view to steer, tap the stick to stop). Right side: drag to look. Buttons: SPRINT, CARRY, PASS, FIX.'
-            : 'WASD / arrows move · Shift sprint · R run lock · E buddy carry · Q pass flag · hold F (or Space) to tape feet · drag mouse to look · Esc menu.'
+            ? 'Left thumb: joystick. Push past the dashed ring and let go for MARCH LOCK (auto-march; drag the view to steer, tap the stick to stop). Right side: drag to look. Buttons: SHUFFLE, CARRY, PASS, FIX.'
+            : 'WASD / arrows move · Shift ruck shuffle · R march lock · E buddy carry · Q pass flag · hold F (or Space) to tape feet · drag mouse to look · Esc menu.'
         }</div>
       </div>
-      <p class="tiny" style="margin-top:12px">In real life, rucking is mostly brisk walking with a weighted pack. Start light (around 10–20 lb / 5–10 kg), build up gradually and check with a professional if you have health concerns.</p>
+      <p class="tiny" style="margin-top:12px">In real life, rucking is brisk walking with a weighted pack, around 15–20 minutes per mile. Don't run under load: when you need speed, shuffle in short bursts. Start light (around 10–20 lb / 5–10 kg), build up gradually and check with a professional if you have health concerns.</p>
       <button class="btn block" data-a="back"><span>GOT IT</span></button>
     </div>`);
   on(el, 'back', () => o.onBack());
@@ -643,19 +643,21 @@ export interface ResultsOpts {
   onMenu(): void;
 }
 
-function lessonFor(r: ResultRow, unit: Unit): string {
+function lessonFor(r: ResultRow, unit: Unit, dur: number): string {
   const s = r.stats;
   if (s.blisters > 0)
     return '<b>Real-world lesson:</b> hotspots turn into blisters fast, especially with wet feet. On a real ruck, stop at the first hot spot, tape it, and change into dry socks after water crossings.';
   if (s.bonks > 0)
     return '<b>Real-world lesson:</b> bonking is real. Settle into a pace you can hold, walk the hills, and drink and eat before you feel empty.';
-  if (r.w >= 3 && r.distU < 900)
+  if (dur > 0 && s.shuffleSeconds > dur * 0.4)
+    return `<b>Real-world lesson:</b> you shuffled ${Math.round((100 * s.shuffleSeconds) / dur)}% of the round. Under load, keep the ruck shuffle to short bursts: quick, short steps with your feet low. Most of a ruck is a brisk march (about ${unit === 'kg' ? '9:20 /km' : '15 min/mile'}). Running with weight is what wrecks knees and ankles.`;
+  if (r.w >= 3 && r.distU < WALK_SPEED * MATCH_SECONDS * 0.6)
     return `<b>Real-world lesson:</b> heavy packs pay only if you keep moving. In real life, build up gradually: many people start around ${unit === 'kg' ? '5–10 kg' : '10–20 lb'} and add weight over weeks, not days.`;
   if (s.water < 4)
     return '<b>Real-world lesson:</b> sip water regularly on longer rucks, before you feel thirsty. Electrolytes help in the heat.';
   if (s.flagSaves + s.carries > 0)
     return '<b>Real-world lesson:</b> rucking is a team sport. In group rucks, the whole team finishes together, and the strong carry extra for the ones who are struggling.';
-  return `<b>Real-world lesson:</b> rucking is walking with weight. Strap your pack high and tight, keep a brisk pace (about ${unit === 'kg' ? '9–10 min/km' : '15–16 min/mi'}), and build up weekly.`;
+  return `<b>Real-world lesson:</b> rucking is walking with weight. Strap your pack high and tight, keep a brisk pace (the Army standard is ${unit === 'kg' ? '9:20 /km' : '15:00 /mile'}; 15–20 min/mile is a good range), and build up weekly.`;
 }
 
 export class ResultsScreen {
@@ -715,7 +717,7 @@ export class ResultsScreen {
           <div class="bd">
             <span>Pack × distance (${packLabel(me.unit, me.w)} × ${fmtDist(unit, me.distU)})</span><span>${f(bd.base)}</span>
             <span>Streak, flag, surge &amp; final-push bonus</span><span>+${f(bd.mult)}</span>
-            <span>Checkpoints &amp; laps</span><span>+${f(bd.cp)}</span>
+            <span>Checkpoints</span><span>+${f(bd.cp)}</span>
             <span>Smart feet, flag saves, cadre orders</span><span>+${f(bd.extra)}</span>
             ${bd.pen > 0 ? `<span>Flag-down penalties</span><span>−${f(bd.pen)}</span>` : ''}
             <span class="total">Total</span><span class="total">${f(me.score)} ${scoreUnit(unit)}</span>
@@ -723,7 +725,7 @@ export class ResultsScreen {
           <div class="stats-grid">
             <div class="stat"><b>${fmtDist(unit, me.distU)}</b><span>Distance</span></div>
             <div class="stat"><b>${fmtAvgPace(unit, me.distU, o.dur)}</b><span>Avg pace ${paceUnit(unit)}</span></div>
-            <div class="stat"><b>${me.laps}</b><span>Laps</span></div>
+            <div class="stat"><b>${s.checkpoints}</b><span>Checkpoints</span></div>
             <div class="stat"><b>${s.water + s.electro}</b><span>Water + electro</span></div>
             <div class="stat"><b>${s.hotspotsFixed}/${s.hotspots}</b><span>Hotspots taped</span></div>
             <div class="stat"><b>${s.blisters}</b><span>Blisters</span></div>
@@ -731,7 +733,7 @@ export class ResultsScreen {
             <div class="stat"><b>${s.carries}</b><span>Buddy carries</span></div>
             <div class="stat"><b>${s.bonks}</b><span>Bonks</span></div>
           </div>
-          <div class="lesson">${lessonFor(me, unit)}</div>
+          <div class="lesson">${lessonFor(me, unit, o.dur)}</div>
           <table class="res-table" style="margin-top:12px"><tbody>${rowsHtml}</tbody></table>
         </div>
         <div class="panel">

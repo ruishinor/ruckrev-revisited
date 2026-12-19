@@ -23,6 +23,8 @@ import {
   FLAG_PASS_RADIUS,
   FLAG_SAVE_BONUS,
   FLAG_SCORE_MUL,
+  HACK_MILES,
+  HACK_SECONDS,
   HOTSPOT_FIX_BONUS,
   HOTSPOT_FIX_SECONDS,
   HOTSPOT_SECONDS,
@@ -41,6 +43,7 @@ import {
   SURGE_SECONDS,
   type Unit,
   WATER_RESPAWN,
+  WALK_SPEED,
   WATER_STAMINA,
 } from './constants';
 import { packLb } from './format';
@@ -145,7 +148,8 @@ export interface HPlayer {
   stats: PlayerStats;
   bd: ScoreBreakdown;
   brain: BotBrain | null;
-  cadreTarget: number;
+  /** distU when the current time hack began. */
+  hackFrom: number;
   cadreDone: boolean;
 }
 
@@ -201,8 +205,11 @@ const BOT_NAMES = [
   'Ridge Rita',
 ];
 
+/** Trail distance of a cadre time hack, in world units. */
+const HACK_UNITS = HACK_MILES / MI_PER_UNIT;
+
 const CADRE_TEXT: Record<CadreType, string> = {
-  race: 'CADRE ORDER: Hit your next checkpoint in 25 seconds!',
+  race: "TIME HACK: Next mile under 13:30. Shuffle, don't run!",
   gold: 'GOLD RUSH: Golden plates on the course. x2 points!',
   huddle: 'TEAM HUDDLE: Close in on your flag and hold it together!',
 };
@@ -493,7 +500,7 @@ export class Host {
       stats: emptyStats(),
       bd: { base: 0, mult: 0, cp: 0, extra: 0, pen: 0 },
       brain: fields.bot ? makeBrain(this.rng) : null,
-      cadreTarget: -1,
+      hackFrom: 0,
       cadreDone: false,
     };
     return p;
@@ -759,6 +766,7 @@ export class Host {
       p.electroT = Math.max(0, p.electroT - dt);
       p.surgeT = Math.max(0, p.surgeT - dt);
       if (p.carrying >= 0) p.stats.carrySeconds += dt;
+      if (p.m.sprinting && p.m.moving) p.stats.shuffleSeconds += dt;
       if (this.isFlagCarrier(p)) p.stats.flagSeconds += dt;
 
       // Distance score: weight x distance x multipliers.
@@ -791,7 +799,7 @@ export class Host {
       return;
     }
     if (p.carriedBy >= 0 || p.frozenT > 0 || p.fixing) return;
-    if (p.m.speed > 2.5) {
+    if (p.m.speed > WALK_SPEED * 0.6) {
       p.stillT = 0;
       p.streakT += dt;
       const lvl = Math.min(STREAK_MAX_LEVEL, Math.floor(p.streakT / STREAK_STEP_SECONDS));
@@ -820,12 +828,6 @@ export class Host {
       this.events.push({ k: 'cp', n: p.n, i: p.cpNext, b });
     }
     p.stats.checkpoints++;
-    if (this.cadre && this.cadre.type === 'race' && !this.cadre.resolved && !p.cadreDone && p.cadreTarget === p.cpNext) {
-      p.cadreDone = true;
-      p.stats.cadreWins++;
-      const b = this.award(p, CADRE_BONUS * p.lb, 'extra');
-      this.events.push({ k: 'cwin', n: p.n, b });
-    }
     p.cpNext = (p.cpNext + 1) % cps.length;
     p.cpCount++;
   }
@@ -1122,6 +1124,16 @@ export class Host {
     }
     const run = this.cadre;
     if (!run || run.resolved) return;
+    if (run.type === 'race') {
+      // time hack: a trail mile inside the window, which takes a shuffle burst
+      for (const q of this.players) {
+        if (q.gone || q.cadreDone || q.distU - q.hackFrom < HACK_UNITS) continue;
+        q.cadreDone = true;
+        q.stats.cadreWins++;
+        const b = this.award(q, CADRE_BONUS * q.lb, 'extra');
+        this.events.push({ k: 'cwin', n: q.n, b });
+      }
+    }
     if (run.type === 'huddle') {
       for (const f of this.flags) {
         if (f.state !== 0) continue;
@@ -1145,11 +1157,12 @@ export class Host {
   }
 
   private beginCadre(type: CadreType) {
-    const state: CadreState = { type, text: CADRE_TEXT[type], ends: this.time + 25 };
+    const dur = type === 'race' ? HACK_SECONDS : type === 'gold' ? 22 : 25;
+    const state: CadreState = { type, text: CADRE_TEXT[type], ends: this.time + dur, dur };
     this.cadre = { state, type, start: this.time, huddle: new Map(), resolved: false };
     if (type === 'race') {
       for (const p of this.players) {
-        p.cadreTarget = p.cpNext;
+        p.hackFrom = p.distU;
         p.cadreDone = false;
       }
     } else if (type === 'gold') {
@@ -1159,7 +1172,6 @@ export class Host {
           k.respawnT = -22;
         }
       }
-      state.ends = this.time + 22;
     }
     this.events.push({ k: 'cadre', c: state });
   }
@@ -1240,7 +1252,7 @@ export class Host {
       distU: Math.round(p.distU * 10) / 10,
       laps: p.laps,
       place: i + 1,
-      stats: { ...p.stats, flagSeconds: Math.round(p.stats.flagSeconds), carrySeconds: Math.round(p.stats.carrySeconds) },
+      stats: { ...p.stats, flagSeconds: Math.round(p.stats.flagSeconds), carrySeconds: Math.round(p.stats.carrySeconds), shuffleSeconds: Math.round(p.stats.shuffleSeconds) },
       bd: {
         base: Math.round(p.bd.base * 10) / 10,
         mult: Math.round(p.bd.mult * 10) / 10,

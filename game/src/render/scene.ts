@@ -1,6 +1,7 @@
 // Renderer, lights, camera rig and adaptive resolution.
 import * as THREE from 'three';
 import { angleDelta, clamp } from '../shared/math';
+import { WALK_SPEED } from '../shared/constants';
 import type { World } from '../shared/world';
 import { Fx } from './props';
 import { FOG_COLOR, SUN_DIR, WorldView } from './worldView';
@@ -121,7 +122,7 @@ export class GameRenderer {
     this.initialized = false;
   }
 
-  /** Swing the camera behind the player quickly (run lock engaged). */
+  /** Swing the camera behind the player quickly (march lock engaged). */
   snapBehindSoft(_heading: number) {
     this.manualT = 0;
     this.alignBoost = 0.8;
@@ -133,11 +134,11 @@ export class GameRenderer {
     this.manualT = Math.max(0, this.manualT - dt);
     this.alignBoost = Math.max(0, this.alignBoost - dt);
     if (this.manualT <= 0 && (speed > 0.8 || this.alignBoost > 0)) {
-      const rate = 1.6 * clamp(speed / 6, 0.2, 1.4) * (this.alignBoost > 0 ? 5 : 1);
+      const rate = 1.6 * clamp(speed / WALK_SPEED, 0.2, 1.4) * (this.alignBoost > 0 ? 5 : 1);
       this.camYaw += angleDelta(this.camYaw, heading) * Math.min(1, dt * rate);
     }
     if (this.manualT <= 0) this.camPitch += (0.3 - this.camPitch) * Math.min(1, dt * 0.8);
-    const dist = this.camDist + (sprinting ? 0.8 : 0) + boost * 0.6;
+    const dist = this.camDist + (sprinting ? 0.3 : 0) + boost * 0.6;
     const cx = target.x - Math.sin(this.camYaw) * Math.cos(this.camPitch) * dist;
     const cz = target.z - Math.cos(this.camYaw) * Math.cos(this.camPitch) * dist;
     let cy = target.y + 1.5 + Math.sin(this.camPitch) * dist;
@@ -170,7 +171,7 @@ export class GameRenderer {
       this.camera.position.y += (Math.random() - 0.5) * a;
     } else this.shakeAmp = 0;
     this.camera.lookAt(this.lookPos);
-    this.fovTarget = this.fovBase + (this.reduceMotion ? 0 : (sprinting ? 8 : 0) + boost * 5);
+    this.fovTarget = this.fovBase + (this.reduceMotion ? 0 : (sprinting ? 3 : 0) + boost * 5);
     this.updateFov(dt);
     // keep the shadow frustum around the player
     this.sun.position.set(target.x + SUN_DIR.x * 80, target.y + SUN_DIR.y * 80, target.z + SUN_DIR.z * 80);

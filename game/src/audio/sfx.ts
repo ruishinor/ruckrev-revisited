@@ -144,7 +144,7 @@ class Sfx {
 
   // --- game sounds -----------------------------------------------------------
 
-  /** One foot strike. speed is 0..1 of a flat-out sprint; pack in pounds (with any buddy carried). */
+  /** One foot strike. speed is 0..1 of the fastest ruck shuffle; pack in pounds (with any buddy carried). */
   step(surface: number, sprint: boolean, pack = 20, speed = 0.6) {
     const E = this.E;
     if (!E || !this.sfxOn) return;
