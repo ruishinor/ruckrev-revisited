@@ -86,15 +86,38 @@ const doc = async (id) => {
   return docs.get(id);
 };
 const role = (prim) => prim.getMaterial()?.getExtras()?.role;
-function textureCheck(id, d) {
+function textureCheck(id, d, max = B.texture_max_px) {
   const big = d
     .getRoot()
     .listTextures()
     .filter((t) => {
       const s = t.getSize();
-      return s && Math.max(s[0], s[1]) > B.texture_max_px;
+      return s && Math.max(s[0], s[1]) > max;
     });
-  check(!big.length, `${id}: no texture over ${B.texture_max_px} px`);
+  check(!big.length, `${id}: no texture over ${max} px`);
+}
+// Merged models (characters, rucks) carry their materials per vertex in _MAT:
+// x team tint, y roughness, z metalness, w emissive (a fraction of the base colour).
+function materialValues(d) {
+  const out = { verts: 0, tinted: 0, emissive: 0, metal: 0, shiny: 0, missing: 0 };
+  const v = [];
+  for (const prim of d.getRoot().listMeshes().flatMap((m) => m.listPrimitives())) {
+    const a = prim.getAttribute('_MAT');
+    if (!a) {
+      out.missing++;
+      continue;
+    }
+    for (let i = 0; i < a.getCount(); i++) {
+      a.getElement(i, v);
+      out.verts++;
+      if (v[0] > 0.5) out.tinted++;
+      if (v[3] > 0) out.emissive++;
+      if (v[2] > 0) out.metal++;
+      // matte unless the part is meant to shine: the reflective trim is the only metal
+      else if (v[1] < 0.6) out.shiny++;
+    }
+  }
+  return out;
 }
 
 // --- characters -----------------------------------------------------------------
@@ -107,18 +130,19 @@ for (const id of [...ruckerIds, 'cadre_m', 'cadre_f'].filter((i) => assets[i])) 
   const skins = root.listSkins();
   const names = new Set(root.listNodes().map((n) => n.getName()));
   const sockets = ['socket_ruck', 'socket_head', 'socket_hand_l', 'socket_hand_r'].filter((s) => !names.has(s));
-  const roles = new Set(root.listMaterials().map((m) => m.getExtras()?.role));
-  const shiny = root.listMaterials().filter((m) => {
-    const r = m.getExtras()?.role;
-    return r && !['reflective', 'metal', 'glass', 'eyes'].includes(r) && (m.getMetallicFactor() > 0 || m.getRoughnessFactor() < 0.6);
-  });
+  const roles = root.listMaterials().map((m) => m.getExtras()?.role);
+  const mv = materialValues(d);
   const fails = [];
   if (skins.length !== 1) fails.push(`${skins.length} skins (want 1: one shared skeleton)`);
   else if (skins[0].listJoints().length !== B.rucker_bones) fails.push(`${skins[0].listJoints().length} bones (want ${B.rucker_bones})`);
   if (sockets.length) fails.push(`missing ${sockets.join(', ')}`);
+  // one body, one atlas material the game swaps for its team-tinted copy
+  if (roles.length !== 1 || roles[0] !== 'character') fails.push(`materials ${roles.join(', ')} (want one, role character)`);
+  if (mv.missing) fails.push('no _MAT attribute (material values per vertex)');
   // ruckers wear the team colour; course staff (cadre) wear hi-vis instead
-  if (!cadre && !roles.has('kit_top')) fails.push('no kit_top material (team tint)');
-  if (cadre && !roles.has('kit_vest')) fails.push('no kit_vest (hi-vis vest of the course staff)');
+  if (!cadre && !mv.tinted) fails.push('nothing takes the team tint (_MAT.x: the tee)');
+  if (cadre && mv.tinted) fails.push(`${mv.tinted} vertices take the team tint (course staff wear no team colour)`);
+  if (cadre && !mv.emissive) fails.push('no emissive vertices (_MAT.w: the hi-vis vest of the course staff)');
   if (a.glbTris > B.rucker_tris) fails.push(`${a.glbTris} tris > ${B.rucker_tris}`);
   const dc = cadre ? B.cadre_draw_calls : B.rucker_draw_calls;
   if (a.drawCalls > dc) fails.push(`${a.drawCalls} draw calls > ${dc}`);
@@ -126,9 +150,10 @@ for (const id of [...ruckerIds, 'cadre_m', 'cadre_f'].filter((i) => assets[i])) 
   if (a.kb > kb) fails.push(`${a.kb} KB > ${kb}`);
   const [hMin, hMax] = B.rucker_height_m;
   if (!(a.height >= hMin && a.height <= hMax)) fails.push(`height ${a.height} m outside ${hMin}-${hMax}`);
-  if (shiny.length) fails.push(`not matte: ${shiny.map((m) => m.getName()).join(', ')}`);
+  if (mv.shiny) fails.push(`not matte: ${mv.shiny} vertices with roughness < 0.6 and no metal`);
   check(!fails.length, `${id}: ${a.glbTris} tris, ${a.drawCalls} draws, ${a.kb} KB, ${a.height} m${fails.length ? ` -- ${fails.join('; ')}` : ''}`);
-  textureCheck(id, d);
+  // every part shares one atlas, so it may be larger than a single part's texture
+  textureCheck(id, d, B.character_atlas_px);
 }
 const kits = new Set(Object.entries(palette.colors).filter(([k]) => k.startsWith('kit_')).map(([, v]) => v.toLowerCase()));
 const ruckersJson = JSON.parse(await readFile(join(ART, 'ruckers.json'), 'utf8'));
@@ -154,8 +179,10 @@ section('gear');
     });
     check(mount && draws <= B.gear_draw_calls_per_ruck, `${id}: flag mount ${mount ? 'present' : 'MISSING'}, ${draws} draws (max ${B.gear_draw_calls_per_ruck})`);
   }
-  const patches = d.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).filter((p) => role(p) === 'ruck_patch');
-  check(patches.length >= 4 && patches.every((p) => p.getAttribute('TEXCOORD_0')), `ruck patches keep their UVs for the brand mark (${patches.length})`);
+  const rucks = d.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).filter((p) => role(p) === 'ruck');
+  check(rucks.length >= 4 && rucks.every((p) => p.getAttribute('TEXCOORD_0')), `rucks keep their UVs for the brand patch (${rucks.length})`);
+  const mv = materialValues(d);
+  check(!mv.missing && !mv.tinted && !mv.shiny, `rucks carry matte, untinted material values per vertex (_MAT)${mv.missing ? `; ${mv.missing} primitives without _MAT` : ''}${mv.tinted ? `; ${mv.tinted} tinted vertices` : ''}${mv.shiny ? `; ${mv.shiny} shiny vertices` : ''}`);
   check(assets.gear.kb <= B.glb_kb.gear, `gear.glb ${assets.gear.kb} KB (max ${B.glb_kb.gear})`);
   textureCheck('gear', d);
 }

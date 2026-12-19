@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32, Noise2D, smoothstep } from '../shared/math';
 import { TERRAIN, Ter, WATER_LEVEL, type World } from '../shared/world';
 import { loadModel } from './assets';
+import { type Chunk, ChunkedMesh, gridChunks } from './chunked';
 import { Decor } from './decor';
 import { allTrees } from './groves';
 import { bannerTexture, beamTexture, groundDetailTexture, trailTexture, waterNormalTexture } from './textures';
@@ -36,8 +37,10 @@ export class WorldView {
   private waterNormal: THREE.Texture;
   readonly gateBeam: THREE.Mesh;
   readonly gateRing: THREE.Mesh;
-  private clouds: THREE.Group;
+  private clouds: CloudLayer;
   readonly sky: THREE.Mesh;
+  private terrain: ChunkedMesh;
+  private range!: ChunkedMesh;
   /** Low-poly scenery shown until the Blender props arrive (and with ?lite=1). */
   private basicDecor = new THREE.Group();
   private decor: Decor | null = null;
@@ -45,7 +48,8 @@ export class WorldView {
   constructor(private world: World, quality: 'high' | 'low') {
     this.sky = this.buildSky();
     this.group.add(this.sky);
-    this.group.add(this.buildTerrain(quality));
+    this.terrain = this.buildTerrain(quality);
+    this.group.add(this.terrain);
     const { mesh, normal } = this.buildWater();
     this.water = mesh;
     this.waterNormal = normal;
@@ -68,19 +72,30 @@ export class WorldView {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
+      // additive: back and front faces add up the same in one pass as in two
+      forceSinglePass: true,
       fog: false,
     });
     this.gateBeam = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 70, 20, 1, true), beamMat);
     this.gateBeam.renderOrder = 5;
+    this.gateBeam.name = 'gateBeam';
     this.group.add(this.gateBeam);
     this.gateRing = new THREE.Mesh(
       new THREE.RingGeometry(6.5, 8.5, 40),
-      new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
+      // flat on the ground: only one face is ever in view, so one pass draws it
+      new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
     );
     this.gateRing.rotation.x = -Math.PI / 2;
+    this.gateRing.name = 'gateRing';
     this.group.add(this.gateRing);
-    this.clouds = this.buildClouds();
-    this.group.add(this.clouds);
+    this.clouds = new CloudLayer();
+    this.group.add(this.clouds.mesh);
+  }
+
+  /** Cull the terrain and the mountain range to the view. Call just before rendering. */
+  cull(camera: THREE.Camera) {
+    this.terrain.cull(camera);
+    this.range.cull(camera);
   }
 
   private buildSky(): THREE.Mesh {
@@ -105,12 +120,13 @@ export class WorldView {
         }`,
     });
     const m = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), mat);
+    m.name = 'sky';
     m.frustumCulled = false;
     m.renderOrder = -10;
     return m;
   }
 
-  private buildTerrain(quality: 'high' | 'low'): THREE.Group {
+  private buildTerrain(quality: 'high' | 'low'): ChunkedMesh {
     const W = this.world;
     const segs = W.n - 1;
     const geo = new THREE.PlaneGeometry(W.half * 2, W.half * 2, segs, segs);
@@ -200,7 +216,14 @@ export class WorldView {
         );
     };
     mat.customProgramCacheKey = () => 'terrain-detail';
-    return splitGrid(geo, segs, 33, mat);
+    // one draw call; chunks of 16 x 16 cells (32 m) outside the view are left out of it
+    const { index, chunks } = gridChunks(pos, segs, 16);
+    geo.setIndex(index);
+    const mesh = new ChunkedMesh(geo, chunks, mat);
+    mesh.name = 'terrain';
+    mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    return mesh;
   }
 
   private buildWater(): { mesh: THREE.Mesh; normal: THREE.Texture } {
@@ -223,6 +246,7 @@ export class WorldView {
     const geo = new THREE.PlaneGeometry(this.world.half * 2 + 600, this.world.half * 2 + 600, 1, 1);
     geo.rotateX(-Math.PI / 2);
     const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = 'water';
     mesh.position.y = WATER_LEVEL - 0.12;
     mesh.renderOrder = 2;
     return { mesh, normal };
@@ -273,6 +297,7 @@ export class WorldView {
       polygonOffsetUnits: -4,
     });
     const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = 'trail';
     mesh.receiveShadow = true;
     mesh.renderOrder = 1;
     return mesh;
@@ -309,13 +334,22 @@ export class WorldView {
       }
     }
     const idx: number[] = [];
+    // sectors of 12 steps around the ring, culled to the view like the terrain's chunks
+    const sectors: Chunk[] = [];
+    const corner = new THREE.Vector3();
     for (let ia = 0; ia < A; ia++) {
+      if (ia % 12 === 0) sectors.push({ start: idx.length, count: 0, box: new THREE.Box3() });
+      const sec = sectors[sectors.length - 1];
       for (let ir = 0; ir < R; ir++) {
         const a = ia * (R + 1) + ir;
         const b = (ia + 1) * (R + 1) + ir;
         // counter-clockwise seen from above (normals up)
         idx.push(a, b, a + 1, b, b + 1, a + 1);
       }
+      for (let ir = 0; ir <= R; ir++) {
+        for (const k of [ia * (R + 1) + ir, (ia + 1) * (R + 1) + ir]) sec.box.expandByPoint(corner.fromArray(pos, k * 3));
+      }
+      sec.count = idx.length - sec.start;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -349,8 +383,10 @@ export class WorldView {
       cols[i * 3 + 2] = c.b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-    const range = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, fog: false }));
+    const range = new ChunkedMesh(geo, sectors, new THREE.MeshLambertMaterial({ vertexColors: true, fog: false }));
     range.matrixAutoUpdate = false;
+    range.name = 'range';
+    this.range = range;
     g.add(range);
     // far ground ring so the world does not end at the terrain edge
     const ring = new THREE.Mesh(
@@ -359,6 +395,7 @@ export class WorldView {
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 1.2;
+    ring.name = 'groundRing';
     g.add(ring);
     // ground between the terrain's square edge and the ring, with a hole for the terrain itself
     // (a full plane would cover the lake and streams, which dip below it)
@@ -371,6 +408,7 @@ export class WorldView {
     skirtGeo.rotateX(-Math.PI / 2);
     const skirt = new THREE.Mesh(skirtGeo, new THREE.MeshLambertMaterial({ color: srgb(0.3, 0.42, 0.25) }));
     skirt.position.y = 0.6;
+    skirt.name = 'skirt';
     g.add(skirt);
     return g;
   }
@@ -510,39 +548,12 @@ export class WorldView {
     return all;
   }
 
-  private buildClouds(): THREE.Group {
-    const g = new THREE.Group();
-    const rnd = mulberry32(41);
-    const tex = cloudTexture();
-    const mats = [0.92, 0.8, 0.68].map(
-      (o) => new THREE.SpriteMaterial({ map: tex, color: '#fffaf4', transparent: true, opacity: o, depthWrite: false, fog: false }),
-    );
-    for (let i = 0; i < 22; i++) {
-      const c = new THREE.Group();
-      const puffs = 3 + Math.floor(rnd() * 4);
-      const w = 40 + rnd() * 50;
-      for (let k = 0; k < puffs; k++) {
-        const s = new THREE.Sprite(mats[k % 3]);
-        const sw = w * (0.55 + rnd() * 0.5);
-        s.scale.set(sw, sw * (0.42 + rnd() * 0.15), 1);
-        s.position.set((k / Math.max(1, puffs - 1) - 0.5) * w * 0.9, rnd() * 6, (rnd() - 0.5) * 20);
-        c.add(s);
-      }
-      const a = rnd() * Math.PI * 2;
-      const r = 160 + rnd() * 420;
-      c.position.set(Math.cos(a) * r, 120 + rnd() * 70, Math.sin(a) * r);
-      g.add(c);
-    }
-    g.renderOrder = -5;
-    return g;
-  }
-
   /** `focus` is the local player (null on the title screen): aid-station volunteers cheer for it. */
   update(dt: number, time: number, nextCp: number, camera: THREE.Camera, focus: THREE.Vector3 | null = null) {
     this.decor?.update(dt, camera, focus);
     this.waterNormal.offset.x = (time * 0.012) % 1;
     this.waterNormal.offset.y = (time * 0.008) % 1;
-    this.clouds.rotation.y += dt * 0.004;
+    this.clouds.update(dt, camera);
     this.sky.position.copy(camera.position);
     const cp = this.world.checkpoints[nextCp];
     if (cp) {
@@ -573,52 +584,132 @@ function disposeTree(root: THREE.Object3D) {
   });
 }
 
+const CLOUD_OPACITY = [0.92, 0.8, 0.68];
+const _cv = new THREE.Vector3();
+
 /**
- * Cut a (segs x segs) PlaneGeometry grid into square chunks of `size` cells, so the parts of
- * the terrain outside the view are culled. Normals were computed on the whole grid, so the
- * seams shade continuously.
+ * Every cloud puff in one mesh: camera-facing quads expanded in the vertex shader, the way
+ * three.js draws sprites, but one draw call instead of one per puff. The puffs are kept in
+ * back-to-front order, as sprites would be sorted.
  */
-function splitGrid(geo: THREE.BufferGeometry, segs: number, size: number, mat: THREE.Material): THREE.Group {
-  const g = new THREE.Group();
-  g.name = 'terrain';
-  const n = segs + 1;
-  const attrs = Object.entries(geo.attributes) as [string, THREE.BufferAttribute][];
-  for (let cj = 0; cj < segs; cj += size) {
-    for (let ci = 0; ci < segs; ci += size) {
-      const ni = Math.min(size, segs - ci) + 1;
-      const nj = Math.min(size, segs - cj) + 1;
-      const chunk = new THREE.BufferGeometry();
-      for (const [name, a] of attrs) {
-        const k = a.itemSize;
-        const src = a.array as Float32Array;
-        const out = new Float32Array(ni * nj * k);
-        for (let j = 0; j < nj; j++) {
-          const from = ((cj + j) * n + ci) * k;
-          out.set(src.subarray(from, from + ni * k), j * ni * k);
-        }
-        chunk.setAttribute(name, new THREE.BufferAttribute(out, k));
+class CloudLayer {
+  readonly mesh: THREE.Mesh;
+  private centres: Float32Array;
+  private order: number[];
+  private depth: Float32Array;
+
+  constructor() {
+    const rnd = mulberry32(41);
+    const puffs: number[][] = [];
+    for (let i = 0; i < 22; i++) {
+      const n = 3 + Math.floor(rnd() * 4);
+      const w = 40 + rnd() * 50;
+      const local: number[][] = [];
+      for (let k = 0; k < n; k++) {
+        const sw = w * (0.55 + rnd() * 0.5);
+        const sh = sw * (0.42 + rnd() * 0.15);
+        const x = (k / Math.max(1, n - 1) - 0.5) * w * 0.9;
+        const y = rnd() * 6;
+        const z = (rnd() - 0.5) * 20;
+        local.push([x, y, z, sw, sh, CLOUD_OPACITY[k % 3]]);
       }
-      const idx: number[] = [];
-      for (let j = 0; j < nj - 1; j++) {
-        for (let i = 0; i < ni - 1; i++) {
-          // same winding as PlaneGeometry
-          const a = j * ni + i;
-          const b = (j + 1) * ni + i;
-          const c = b + 1;
-          const d = a + 1;
-          idx.push(a, b, d, b, c, d);
-        }
+      const a = rnd() * Math.PI * 2;
+      const r = 160 + rnd() * 420;
+      const cx = Math.cos(a) * r;
+      const cy = 120 + rnd() * 70;
+      const cz = Math.sin(a) * r;
+      for (const p of local) puffs.push([p[0] + cx, p[1] + cy, p[2] + cz, p[3], p[4], p[5]]);
+    }
+    const n = puffs.length;
+    const pos = new Float32Array(n * 12);
+    const off = new Float32Array(n * 8);
+    const uv = new Float32Array(n * 8);
+    const alpha = new Float32Array(n * 4);
+    const corners = [-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5];
+    this.centres = new Float32Array(n * 3);
+    puffs.forEach(([x, y, z, w, h, o], i) => {
+      this.centres.set([x, y, z], i * 3);
+      for (let c = 0; c < 4; c++) {
+        pos.set([x, y, z], (i * 4 + c) * 3);
+        off.set([corners[c * 2] * w, corners[c * 2 + 1] * h], (i * 4 + c) * 2);
+        uv.set([corners[c * 2] + 0.5, corners[c * 2 + 1] + 0.5], (i * 4 + c) * 2);
+        alpha[i * 4 + c] = o;
       }
-      chunk.setIndex(idx);
-      chunk.computeBoundingSphere();
-      const m = new THREE.Mesh(chunk, mat);
-      m.receiveShadow = true;
-      m.matrixAutoUpdate = false;
-      g.add(m);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('offset', new THREE.BufferAttribute(off, 2));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1));
+    geo.setIndex(new THREE.BufferAttribute(new Uint16Array(n * 6), 1).setUsage(THREE.DynamicDrawUsage));
+    this.order = puffs.map((_, i) => i);
+    this.depth = new Float32Array(n);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: cloudTexture() }, diffuse: { value: new THREE.Color('#fffaf4') } },
+      vertexShader: `attribute vec2 offset; attribute float alpha; varying vec2 vUv; varying float vAlpha;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          mv.xy += offset;
+          gl_Position = projectionMatrix * mv;
+          vUv = uv;
+          vAlpha = alpha;
+        }`,
+      fragmentShader: `uniform sampler2D map; uniform vec3 diffuse; varying vec2 vUv; varying float vAlpha;
+        void main() {
+          gl_FragColor = vec4(diffuse, vAlpha) * texture2D(map, vUv);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+    });
+    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh.name = 'clouds';
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = -5;
+    this.writeOrder();
+  }
+
+  update(dt: number, camera: THREE.Camera) {
+    this.mesh.rotation.y += dt * 0.004;
+    // back to front along the view direction, as three.js sorts transparent sprites
+    this.mesh.updateMatrixWorld();
+    camera.getWorldDirection(_cv);
+    const fx = _cv.x;
+    const fy = _cv.y;
+    const fz = _cv.z;
+    const c = camera.position;
+    const m = this.mesh.matrixWorld.elements;
+    const P = this.centres;
+    for (let i = 0; i < this.depth.length; i++) {
+      const x = P[i * 3];
+      const y = P[i * 3 + 1];
+      const z = P[i * 3 + 2];
+      const wx = m[0] * x + m[4] * y + m[8] * z + m[12];
+      const wy = m[1] * x + m[5] * y + m[9] * z + m[13];
+      const wz = m[2] * x + m[6] * y + m[10] * z + m[14];
+      this.depth[i] = (wx - c.x) * fx + (wy - c.y) * fy + (wz - c.z) * fz;
+    }
+    const prev = this.order.slice();
+    this.order.sort((a, b) => this.depth[b] - this.depth[a]);
+    for (let i = 0; i < prev.length; i++) {
+      if (prev[i] !== this.order[i]) {
+        this.writeOrder();
+        return;
+      }
     }
   }
-  geo.dispose();
-  return g;
+
+  private writeOrder() {
+    const index = this.mesh.geometry.index!;
+    const a = index.array as Uint16Array;
+    this.order.forEach((p, i) => {
+      const v = p * 4;
+      a.set([v, v + 1, v + 2, v, v + 2, v + 3], i * 6);
+    });
+    index.needsUpdate = true;
+  }
 }
 
 /** Equirectangular sky gradient for water reflections (same colours as the sky dome). */

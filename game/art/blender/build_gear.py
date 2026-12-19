@@ -14,8 +14,11 @@ No brand marks: the only patch is the game's own, filled in by the renderer.
 
 The ruck's contact face sits at the origin and it extends backwards (+Y in
 Blender, -Z in the game), so the renderer can parent it straight onto a rucker's
-socket_ruck. Each ruck has a 'mount_flag' empty (team flag pole) and a
-'ruck_patch' material the renderer fills with the brand mark.
+socket_ruck. Each ruck has a 'mount_flag' empty (team flag pole). Its parts are
+built with their own materials, then merged into one mesh with one material (one
+draw call): colours become vertex colours, roughness the _MAT attribute, and the
+patch's UVs point into the brand-mark canvas the renderer paints (every other
+face samples the canvas's white band).
 """
 import json
 import math
@@ -24,6 +27,7 @@ import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -36,6 +40,13 @@ RUCKS = {
     'ruck_30': ('yomp', 0.29, 0.14, 0.46, 'ruck_coyote', 0.085),
     'ruck_45': ('alice', 0.36, 0.19, 0.40, 'alice_od', 0.15),
 }
+
+
+# The renderer's patch canvas (src/render/assets.ts), in Blender UV space (v up): the brand
+# mark fills the top half, a band of the patch's dark ground is below it, white at the bottom.
+PATCH_V = (0.5, 1.0)
+DARK_UV = (0.02, 0.375)
+WHITE_UV = (0.5, 0.125)
 
 
 def mat(name, col, rough=0.85, metal=0.0, role=None):
@@ -171,8 +182,8 @@ def pals_rows(rid, root, w, y, z0, rows, webbing_m, *, col_w=0.038):
 
 
 def patch(name, size, loc, material, parent):
-    """The brand patch: its outer face (+Y) maps to the whole 3:2 brand-mark canvas the game
-    paints, the other faces to the canvas's dark edge. Keep it 3:2 (width:height)."""
+    """The brand patch: its outer face (+Y) maps to the 3:2 brand mark on the canvas the game
+    paints (PATCH_V), the other faces to the dark band below it. Keep it 3:2 (width:height)."""
     o = box(name, size, loc, material, parent=parent)
     me = o.data
     uv = me.uv_layers.active.data
@@ -183,7 +194,9 @@ def patch(name, size, loc, material, parent):
         for li in p.loop_indices:
             co = me.vertices[me.loops[li].vertex_index].co
             # seen from behind the rucker, -X is to the right: u runs from +X to -X
-            uv[li].uv = ((x1 - co.x) / (x1 - x0), (co.z - z0) / (z1 - z0)) if p.normal.y > 0.9 else (0.02, 0.5)
+            # half a texel clear of the dark band, so the mark's lower edge never takes its colour
+            v0 = PATCH_V[0] + 0.5 / 256
+            uv[li].uv = ((x1 - co.x) / (x1 - x0), v0 + (co.z - z0) / (z1 - z0) * (PATCH_V[1] - v0)) if p.normal.y > 0.9 else DARK_UV
     return o
 
 
@@ -349,6 +362,64 @@ def build_alice(rid, w, d, h, colour, drop):
     return root, parts + [mount]
 
 
+def merge_ruck(rid, root, parts, material):
+    """All of a ruck's meshes as one mesh with one material: one draw call (see the module doc)."""
+    meshes = [p for p in parts if p.type == 'MESH']
+    for o in meshes:
+        for mod in list(o.modifiers):
+            with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]):
+                bpy.ops.object.modifier_apply(modifier=mod.name)
+        me = o.data
+        for uv in list(me.uv_layers)[1:]:
+            me.uv_layers.remove(uv)
+        if not me.uv_layers:
+            me.uv_layers.new(name='UVMap')
+        me.uv_layers[0].name = 'UVMap'
+        for ca in list(me.color_attributes):
+            me.color_attributes.remove(ca)
+        me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
+        me.attributes.new('_MAT', 'FLOAT_COLOR', 'CORNER')
+        n = len(me.loops)
+        uv = np.empty(n * 2, np.float32)
+        me.uv_layers[0].data.foreach_get('uv', uv)
+        uv = uv.reshape(n, 2)
+        cols = np.empty((n, 4), np.float32)
+        mats = np.empty((n, 4), np.float32)
+        pmat = np.empty(len(me.polygons), np.int32)
+        me.polygons.foreach_get('material_index', pmat)
+        ptot = np.empty(len(me.polygons), np.int32)
+        me.polygons.foreach_get('loop_total', ptot)
+        lmat = np.repeat(pmat, ptot)
+        for k, m in enumerate(me.materials):
+            sel = lmat == k
+            if not sel.any():
+                continue
+            b = m.node_tree.nodes['Principled BSDF']
+            if m.get('rr_role') == 'ruck_patch':
+                # patch() laid its UVs on the canvas already
+                cols[sel] = (1.0, 1.0, 1.0, 1.0)
+                # the patch the renderer used to draw was a little less rough than the fabric
+                mats[sel] = (0.0, 0.75, 0.0, 0.0)
+            else:
+                uv[sel] = WHITE_UV
+                cols[sel] = tuple(b.inputs['Base Color'].default_value)
+                # what art/optimize.mjs made of the part's material: matte, not metallic
+                mats[sel] = (0.0, max(float(b.inputs['Roughness'].default_value), 0.82), 0.0, 0.0)
+        me.uv_layers[0].data.foreach_set('uv', uv.ravel())
+        # look the attributes up again: adding one can leave older references stale
+        col = me.color_attributes['Col']
+        col.data.foreach_set('color', cols.ravel())
+        me.attributes['_MAT'].data.foreach_set('color', mats.ravel())
+        me.color_attributes.active_color = col
+        me.color_attributes.render_color_index = me.color_attributes.find('Col')
+    merged = C.join_objects(meshes, f'{rid}_mesh')
+    merged.data.materials.clear()
+    merged.data.materials.append(material)
+    merged.data.polygons.foreach_set('material_index', np.zeros(len(merged.data.polygons), np.int32))
+    merged.data.update()
+    return merged
+
+
 BUILDERS = {'slab': build_slab, 'yomp': build_yomp, 'alice': build_alice}
 
 
@@ -358,12 +429,18 @@ def main():
     os.makedirs(out, exist_ok=True)
     objs = []
     stats = {}
+    # one material for every ruck: white, with the colours in the vertices and the patch canvas
+    # painted on by the renderer
+    ruck_m = C.principled('ruck', (1.0, 1.0, 1.0, 1.0), rough=0.85)
+    C.set_role(ruck_m, 'ruck')
     for rid, (style, w, d, h, col, drop) in RUCKS.items():
         root, parts = BUILDERS[style](rid, w, d, h, col, drop)
-        objs += [root] + [p for p in parts if p not in objs]
         bpy.context.view_layer.update()
         stats[rid] = sum(C.tris(p) for p in parts if p.type == 'MESH')
-    C.export_glb(os.path.join(out, 'gear.glb'), objs)
+        # the flag mount and other empties; the meshes are joined away by merge_ruck
+        empties = [p for p in parts if p.type != 'MESH']
+        objs += [root, merge_ruck(rid, root, parts, ruck_m)] + empties
+    C.export_glb(os.path.join(out, 'gear.glb'), objs, attributes=True)
     with open(os.path.join(out, 'gear.json'), 'w') as f:
         json.dump({'tris': stats, 'rucks': {k: {'style': v[0], 'w': v[1], 'd': v[2], 'h': v[3]} for k, v in RUCKS.items()}}, f, indent=1)
     print('=== gear', stats)

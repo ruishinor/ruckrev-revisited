@@ -62,21 +62,22 @@
  "budgets": {
   "$comment": "Checked by npm run art:check. Frame budgets are measured in the browser (see STYLE.md, Performance).",
   "rucker_tris": 12000,
-  "rucker_draw_calls": 10,
-  "cadre_draw_calls": 12,
+  "rucker_draw_calls": 1,
+  "cadre_draw_calls": 1,
   "rucker_bones": 53,
   "rucker_height_m": [
    1.55,
    1.98
   ],
   "texture_max_px": 1024,
+  "character_atlas_px": 2048,
   "glb_kb": {
    "rucker": 650,
    "cadre": 650,
    "gear": 150,
    "props": 300
   },
-  "gear_draw_calls_per_ruck": 5,
+  "gear_draw_calls_per_ruck": 1,
   "prop_tris": {
    "tree": 700,
    "tree_lod": 120,

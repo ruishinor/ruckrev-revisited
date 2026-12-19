@@ -41,22 +41,34 @@ const _s = new THREE.Vector3();
 const _p = new THREE.Vector3();
 const Y = new THREE.Vector3(0, 1, 0);
 
-/** Every part of one prop as an InstancedMesh, filled with the same placements. */
+/**
+ * Every part of one prop as an InstancedMesh, filled with the same placements. The placements
+ * in view come first: the colour pass draws only those, the shadow pass all of them (a shadow
+ * can reach into the view from a tree behind the camera).
+ */
 class InstancedProp {
   readonly meshes: THREE.InstancedMesh[] = [];
+  private total = 0;
+  private inView = 0;
   constructor(
     private parts: PropPart[],
     capacity: number,
     material: (role: string) => THREE.Material,
     shadows: boolean,
+    name = '',
   ) {
     for (const p of parts) {
       const im = new THREE.InstancedMesh(p.geometry, material(p.role), Math.max(1, capacity));
+      im.name = parts.length > 1 ? `${name}:${p.role}` : name;
       im.castShadow = shadows && !p.role.startsWith('banner');
       im.receiveShadow = false;
       im.count = 0;
       // the sets span the course; per-set culling would almost never skip one
       im.frustumCulled = false;
+      if (im.castShadow) {
+        im.onBeforeRender = () => (im.count = this.inView);
+        im.onBeforeShadow = () => (im.count = this.total);
+      }
       this.meshes.push(im);
     }
   }
@@ -65,9 +77,14 @@ class InstancedProp {
     for (let k = 0; k < this.parts.length; k++) this.meshes[k].setMatrixAt(i, _m.multiplyMatrices(placement, this.parts[k].matrix));
   }
 
-  commit(count: number) {
+  /** `count` placements were set, the first `inView` of them in view. */
+  commit(count: number, inView = count) {
+    this.total = count;
+    this.inView = inView;
     for (const im of this.meshes) {
-      im.count = count;
+      im.count = im.castShadow ? count : inView;
+      // an empty level draws nothing, but would still set up its program every frame
+      im.visible = im.count > 0;
       im.instanceMatrix.needsUpdate = true;
     }
   }
@@ -89,8 +106,24 @@ interface Item {
 
 /** Detail levels by camera distance: an item uses the first level it is nearer than; none past the last. */
 interface LodSet {
-  levels: { prop: InstancedProp; until: number }[];
+  /** cull: may leave out items outside the view (levels that cast shadows keep every item, for the shadow pass). */
+  levels: { prop: InstancedProp; until: number; cull: boolean }[];
   items: Item[];
+}
+
+/** Items nearer than this always draw: a wide canopy beside the camera can reach into the view. */
+const KEEP_NEAR = 24;
+/** Margin added to half the horizontal field of view when leaving out items behind and beside the camera. */
+const VIEW_MARGIN = (30 * Math.PI) / 180;
+/** The camera may turn this far before the sets are re-culled (well inside VIEW_MARGIN). */
+const RECULL_TURN = Math.cos((10 * Math.PI) / 180);
+
+/** Cosine of the half-angle of the horizontal cone that holds everything in view, with margin; -1 for all around. */
+function viewCone(camera: THREE.Camera): number {
+  const pc = camera as THREE.PerspectiveCamera;
+  if (!pc.isPerspectiveCamera) return -1;
+  const half = Math.atan(Math.tan((pc.fov * Math.PI) / 360) * pc.aspect) + VIEW_MARGIN;
+  return half >= Math.PI ? -1 : Math.cos(half);
 }
 
 /** Stable per-cell hash, so the grass around the camera is the same every time you pass. */
@@ -176,6 +209,82 @@ function withSway(parts: PropPart[], amount: number): PropPart[] {
   });
 }
 
+/**
+ * Props that never move (stakes, flag poles, aid stations, arch frames), pre-placed and merged
+ * into one mesh per shadow setting: one draw call for the lot instead of one per prop.
+ */
+class StaticBatch {
+  private pieces: { geo: THREE.BufferGeometry; m: THREE.Matrix4; shadow: boolean }[] = [];
+
+  add(parts: PropPart[], placement: THREE.Matrix4, shadow: boolean) {
+    for (const p of parts) this.pieces.push({ geo: p.geometry, m: placement.clone().multiply(p.matrix), shadow });
+  }
+
+  /** The merged meshes: casters and non-casters apart where there are shadows, else together. */
+  build(material: THREE.Material, shadows: boolean): THREE.Mesh[] {
+    const groups = shadows ? [this.pieces.filter((p) => p.shadow), this.pieces.filter((p) => !p.shadow)] : [this.pieces];
+    return groups
+      .filter((g) => g.length)
+      .map((g, i) => {
+        const mesh = new THREE.Mesh(mergePieces(g), material);
+        mesh.name = shadows ? (i === 0 ? 'static_props' : 'static_props_noshadow') : 'static_props';
+        mesh.castShadow = shadows && g[0].shadow;
+        mesh.matrixAutoUpdate = false;
+        return mesh;
+      });
+  }
+}
+
+/** One float geometry (position, normal, vertex colour) from transformed copies of quantized props. */
+function mergePieces(pieces: { geo: THREE.BufferGeometry; m: THREE.Matrix4 }[]): THREE.BufferGeometry {
+  let nv = 0;
+  let ni = 0;
+  for (const p of pieces) {
+    nv += p.geo.attributes.position.count;
+    ni += p.geo.index ? p.geo.index.count : p.geo.attributes.position.count;
+  }
+  const pos = new Float32Array(nv * 3);
+  const nrm = new Float32Array(nv * 3);
+  const col = new Float32Array(nv * 3);
+  const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  const v = new THREE.Vector3();
+  const nm = new THREE.Matrix3();
+  let vo = 0;
+  let io = 0;
+  for (const p of pieces) {
+    const P = p.geo.attributes.position;
+    const N = p.geo.attributes.normal;
+    const C = p.geo.attributes.color;
+    nm.getNormalMatrix(p.m);
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).applyMatrix4(p.m).toArray(pos, (vo + i) * 3);
+      v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize().toArray(nrm, (vo + i) * 3);
+      if (C) v.fromBufferAttribute(C, i).toArray(col, (vo + i) * 3);
+      else v.set(1, 1, 1).toArray(col, (vo + i) * 3);
+    }
+    // a mirroring placement turns the triangles inside out
+    const flip = p.m.determinant() < 0;
+    const I = p.geo.index;
+    const n = I ? I.count : P.count;
+    for (let t = 0; t < n; t += 3) {
+      const a = (I ? I.getX(t) : t) + vo;
+      const b = (I ? I.getX(t + 1) : t + 1) + vo;
+      const c = (I ? I.getX(t + 2) : t + 2) + vo;
+      idx[io++] = a;
+      idx[io++] = flip ? c : b;
+      idx[io++] = flip ? b : c;
+    }
+    vo += P.count;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
 const GRASS_CELL = 1.3;
 
 export class Decor {
@@ -183,7 +292,12 @@ export class Decor {
   /** Start/finish and checkpoint arches, in checkpoint order. */
   readonly gates: THREE.Group[] = [];
   private lodSets: LodSet[] = [];
+  private outLevel: number[] = [];
+  private outItem: Item[] = [];
   private lodAt = new THREE.Vector2(1e9, 1e9);
+  /** Horizontal view direction and cone the sets were last culled with. */
+  private lodDir = new THREE.Vector2(0, 0);
+  private lodCone = 2;
   private grass: InstancedProp[];
   private grassAt = new THREE.Vector2(1e9, 1e9);
   private grassR: number;
@@ -191,6 +305,7 @@ export class Decor {
   private volunteers: Volunteer[] = [];
   private stationSpots: { x: number; z: number; h: number }[] = [];
   private mats = new Map<string, THREE.Material>();
+  private statics = new StaticBatch();
 
   constructor(
     private world: World,
@@ -271,12 +386,12 @@ export class Decor {
         g.setAttribute('normal', new THREE.BufferAttribute(up, 3));
         return { ...pt, geometry: g };
       });
-    this.grass = ['grass_a', 'grass_b'].map((n) => new InstancedProp(withSway(upright(propParts(gltf, n)), 0.09), cap, material, false));
+    this.grass = ['grass_a', 'grass_b'].map((n) => new InstancedProp(withSway(upright(propParts(gltf, n)), 0.09), cap, material, false, n));
     for (const g of this.grass) g.addTo(this.group);
     // stakes with flagging tape, alternating sides like the old markers
     const T = W.trail;
     const stakeCount = Math.floor(T.length / 22);
-    const stakes = new InstancedProp(propParts(gltf, 'stake'), stakeCount, material, false);
+    const stake = propParts(gltf, 'stake');
     for (let i = 0; i < stakeCount; i++) {
       const s = i * 22 + 11;
       const [x, z] = T.point(s);
@@ -284,13 +399,12 @@ export class Decor {
       const side = i % 2 ? 1 : -1;
       const px = x - tz * (W.trailHalfWidth + 0.9) * side;
       const pz = z + tx * (W.trailHalfWidth + 0.9) * side;
-      stakes.set(i, place(px, W.heightAt(px, pz) - 0.05, pz, i * 1.7));
+      this.statics.add(stake, place(px, W.heightAt(px, pz) - 0.05, pz, i * 1.7), false);
     }
-    stakes.commit(stakeCount);
-    stakes.addTo(this.group);
 
     this.buildArches();
     this.buildStations(hi);
+    for (const m of this.statics.build(this.material('prop'), hi)) this.group.add(m);
   }
 
   private material(role: string): THREE.Material {
@@ -308,34 +422,70 @@ export class Decor {
   /** levels: [prop name, use within this distance, cast shadows, sway in metres] from near to far. */
   private addLodSet(items: Item[], levels: [string, number, boolean, number?][]) {
     const m = (r: string) => this.material(r);
+    // neighbouring levels that only differ in reach are one level (low quality: the near trees
+    // cast no shadows, so the near and middle levels are the same mesh and one draw call)
+    const merged: [string, number, boolean, number?][] = [];
+    for (const l of levels) {
+      const last = merged[merged.length - 1];
+      if (last && last[0] === l[0] && last[2] === l[2] && (last[3] ?? 0) === (l[3] ?? 0)) last[1] = l[1];
+      else merged.push([...l]);
+    }
     const set: LodSet = {
-      levels: levels.map(([name, until, shadows, sway]) => ({ prop: new InstancedProp(withSway(propParts(this.gltf, name), sway ?? 0), items.length, m, shadows), until })),
+      levels: merged.map(([name, until, shadows, sway]) => ({
+        prop: new InstancedProp(withSway(propParts(this.gltf, name), sway ?? 0), items.length, m, shadows, `${name}<${until}`),
+        until,
+        cull: !shadows,
+      })),
       items,
     };
     for (const l of set.levels) l.prop.addTo(this.group);
     this.lodSets.push(set);
   }
 
-  private updateLods(cx: number, cz: number) {
+  /**
+   * Fill each level with the items in its distance band. Levels that cast no shadows leave out
+   * items outside the horizontal view cone (cosine `cone`, around the direction fx, fz): their
+   * triangles would only be clipped.
+   */
+  private updateLods(cx: number, cz: number, fx: number, fz: number, cone: number) {
+    const keep2 = KEEP_NEAR * KEEP_NEAR;
+    const outK = this.outLevel;
+    const outT = this.outItem;
     for (const set of this.lodSets) {
       const L = set.levels;
       const lim = L.map((l) => l.until * l.until);
       const n = L.map(() => 0);
+      outK.length = outT.length = 0;
       for (const t of set.items) {
-        const d2 = (t.x - cx) ** 2 + (t.z - cz) ** 2;
+        const dx = t.x - cx;
+        const dz = t.z - cz;
+        const d2 = dx * dx + dz * dz;
         for (let k = 0; k < L.length; k++) {
           if (d2 < lim[k]) {
+            if (d2 > keep2 && dx * fx + dz * fz < cone * Math.sqrt(d2)) {
+              // out of view: only a level that casts shadows still needs it, after the ones in view
+              if (!L[k].cull) {
+                outK.push(k);
+                outT.push(t);
+              }
+              break;
+            }
             L[k].prop.set(n[k]++, t.m);
             break;
           }
         }
       }
-      L.forEach((l, k) => l.prop.commit(n[k]));
+      const inView = n.slice();
+      for (let i = 0; i < outK.length; i++) L[outK[i]].prop.set(n[outK[i]]++, outT[i].m);
+      L.forEach((l, k) => l.prop.commit(n[k], inView[k]));
     }
   }
 
-  /** Re-seed the tufts in a circle around (cx, cz). Each grid cell hashes to the same tuft every time. */
-  private updateGrass(cx: number, cz: number) {
+  /**
+   * Re-seed the tufts in a circle around (cx, cz), leaving out those outside the view cone
+   * from the camera at (ex, ez). Each grid cell hashes to the same tuft every time.
+   */
+  private updateGrass(cx: number, cz: number, ex: number, ez: number, fx: number, fz: number, cone: number) {
     const W = this.world;
     const R = this.grassR;
     const cell = GRASS_CELL;
@@ -355,6 +505,10 @@ export class Decor {
         const z = (j + rn()) * cell;
         const d = Math.hypot(x - cx, z - cz);
         if (d > R || Math.abs(x) > W.half - 2 || Math.abs(z) > W.half - 2) continue;
+        const vx = x - ex;
+        const vz = z - ez;
+        const v2 = vx * vx + vz * vz;
+        if (v2 > 16 && vx * fx + vz * fz < cone * Math.sqrt(v2)) continue;
         // patchy meadow: dense clumps, bare stretches
         if (rn() > 0.32 + 0.6 * smoothstep(-0.35, 0.4, this.grassNoise.get(x / 13, z / 13))) continue;
         if (W.typeAt(x, z) !== Ter.GRASS) continue;
@@ -375,15 +529,6 @@ export class Decor {
     for (const cp of W.checkpoints) {
       const start = cp.i === 0;
       const g = new THREE.Group();
-      for (const part of propParts(this.gltf, start ? 'arch_start' : 'arch_cp')) {
-        const banner = part.role.startsWith('banner');
-        const mat = banner ? new THREE.MeshBasicMaterial({ map: gltfTexture(bannerTexture(start ? 'RUCK RUSH' : `CHECKPOINT ${cp.i}`, start ? 'START / FINISH · RUCKINGREVOLUTION.ORG' : cp.name.toUpperCase())) }) : this.material(part.role);
-        const mesh = new THREE.Mesh(part.geometry, mat);
-        mesh.matrixAutoUpdate = false;
-        mesh.matrix.copy(part.matrix);
-        mesh.castShadow = !banner;
-        g.add(mesh);
-      }
       // stand on the lower of the two feet
       const half = start ? 5.5 : 4.7;
       const cx = Math.cos(cp.heading);
@@ -391,11 +536,35 @@ export class Decor {
       const y = Math.min(W.heightAt(cp.x + cx * half, cp.z + cz * half), W.heightAt(cp.x - cx * half, cp.z - cz * half), W.heightAt(cp.x, cp.z)) - 0.1;
       g.position.set(cp.x, y, cp.z);
       g.rotation.y = cp.heading;
+      g.name = start ? 'arch_start' : `arch_cp${cp.i}`;
+      g.updateMatrix();
+      const parts = propParts(this.gltf, start ? 'arch_start' : 'arch_cp');
+      // the frame joins the static batch; the banner, with this arch's own text, stays apart
+      this.statics.add(
+        parts.filter((p) => !p.role.startsWith('banner')),
+        g.matrix,
+        true,
+      );
+      for (const part of parts.filter((p) => p.role.startsWith('banner'))) {
+        const mat = new THREE.MeshBasicMaterial({ map: gltfTexture(bannerTexture(start ? 'RUCK RUSH' : `CHECKPOINT ${cp.i}`, start ? 'START / FINISH · RUCKINGREVOLUTION.ORG' : cp.name.toUpperCase())) });
+        const mesh = new THREE.Mesh(part.geometry, mat);
+        mesh.matrixAutoUpdate = false;
+        mesh.matrix.copy(part.matrix);
+        g.add(mesh);
+      }
       this.gates.push(g);
       this.group.add(g);
     }
     // feather flags beside the start arch and each checkpoint
-    const flags = new InstancedProp(propParts(this.gltf, 'feather_flag'), W.checkpoints.length * 4, (r) => this.material(r), true);
+    const flagParts = propParts(this.gltf, 'feather_flag');
+    const flagPoles = flagParts.filter((p) => !p.role.startsWith('banner'));
+    const flags = new InstancedProp(
+      flagParts.filter((p) => p.role.startsWith('banner')),
+      W.checkpoints.length * 4,
+      (r) => this.material(r),
+      true,
+      'feather_flag',
+    );
     let n = 0;
     for (const cp of W.checkpoints) {
       const start = cp.i === 0;
@@ -405,7 +574,9 @@ export class Decor {
       for (const [a, b] of spots) {
         const x = cp.x + across[0] * a + along[0] * b;
         const z = cp.z + across[1] * a + along[1] * b;
-        flags.set(n++, place(x, W.heightAt(x, z) - 0.05, z, cp.heading + (a < 0 ? Math.PI : 0) + 0.3));
+        const m = place(x, W.heightAt(x, z) - 0.05, z, cp.heading + (a < 0 ? Math.PI : 0) + 0.3);
+        flags.set(n++, m);
+        this.statics.add(flagPoles, m, true);
       }
     }
     flags.commit(n);
@@ -416,9 +587,18 @@ export class Decor {
   private buildStations(shadows: boolean) {
     const W = this.world;
     const spots = W.pickupSpots.filter((p) => p.k === 'w').filter((_, i) => i % 3 === 1);
-    const tents = new InstancedProp(propParts(this.gltf, 'tent'), spots.length, (r) => this.material(r), shadows);
-    const tables = new InstancedProp(propParts(this.gltf, 'table'), spots.length, (r) => this.material(r), shadows);
-    const jugs = new InstancedProp(propParts(this.gltf, 'jug'), spots.length * 2, (r) => this.material(r), false);
+    const tentParts = propParts(this.gltf, 'tent');
+    // the valance keeps its own (textured) material: instanced; the rest joins the static batch
+    const valances = new InstancedProp(
+      tentParts.filter((p) => p.role.startsWith('banner')),
+      spots.length,
+      (r) => this.material(r),
+      shadows,
+      'tent',
+    );
+    const tent = tentParts.filter((p) => !p.role.startsWith('banner'));
+    const table = propParts(this.gltf, 'table');
+    const jug = propParts(this.gltf, 'jug');
     spots.forEach((sp, i) => {
       const info = W.trailInfo(sp.x, sp.z);
       const [x0, z0] = W.trail.point(info.s);
@@ -431,23 +611,21 @@ export class Decor {
       const face = Math.atan2(-nx, -nz);
       const at = (off: number, along: number) => [x0 + nx * off + tx * along, z0 + nz * off + tz * along] as const;
       const [cx, cz] = at(W.trailHalfWidth + 4.4, 0);
-      tents.set(i, place(cx, W.heightAt(cx, cz) - 0.05, cz, face));
+      const tm = place(cx, W.heightAt(cx, cz) - 0.05, cz, face);
+      valances.set(i, tm);
+      this.statics.add(tent, tm, shadows);
       const [bx, bz] = at(W.trailHalfWidth + 2.6, 0);
       const by = W.heightAt(bx, bz) - 0.03;
-      tables.set(i, place(bx, by, bz, face));
+      this.statics.add(table, place(bx, by, bz, face), shadows);
       const ax = Math.cos(face);
       const az = -Math.sin(face);
-      jugs.set(i * 2, place(bx + ax * 0.5, by + 0.75, bz + az * 0.5, face + 0.4));
-      jugs.set(i * 2 + 1, place(bx - ax * 0.45, by + 0.75, bz - az * 0.45, face - 0.9));
+      this.statics.add(jug, place(bx + ax * 0.5, by + 0.75, bz + az * 0.5, face + 0.4), false);
+      this.statics.add(jug, place(bx - ax * 0.45, by + 0.75, bz - az * 0.45, face - 0.9), false);
       const [vx, vz] = at(W.trailHalfWidth + 3.5, (i % 2 ? 1 : -1) * 1.3);
       this.stationSpots.push({ x: vx, z: vz, h: face });
     });
-    for (const ip of [tents, tables]) {
-      ip.commit(spots.length);
-      ip.addTo(this.group);
-    }
-    jugs.commit(spots.length * 2);
-    jugs.addTo(this.group);
+    valances.commit(spots.length);
+    valances.addTo(this.group);
     // volunteers arrive with their models
     CADRE_IDS.forEach((id) => void loadModel(id).then(() => this.addVolunteers()));
   }
@@ -470,18 +648,24 @@ export class Decor {
   update(dt: number, camera: THREE.Camera, focus: THREE.Vector3 | null) {
     WIND.uTime.value = (WIND.uTime.value + dt) % WIND_PERIOD;
     const c = camera.position;
-    if ((this.lodAt.x - c.x) ** 2 + (this.lodAt.y - c.z) ** 2 > 36) {
-      this.lodAt.set(c.x, c.z);
-      this.updateLods(c.x, c.z);
-    }
-    // the grass field sits ahead of the camera, where the eye is
     camera.getWorldDirection(_p);
     const fl = Math.hypot(_p.x, _p.z) || 1;
-    const gx = c.x + (_p.x / fl) * this.grassR * 0.42;
-    const gz = c.z + (_p.z / fl) * this.grassR * 0.42;
+    const fx = _p.x / fl;
+    const fz = _p.z / fl;
+    const cone = viewCone(camera);
+    const turned = fx * this.lodDir.x + fz * this.lodDir.y < RECULL_TURN || Math.abs(cone - this.lodCone) > 0.02;
+    if (turned || (this.lodAt.x - c.x) ** 2 + (this.lodAt.y - c.z) ** 2 > 36) {
+      this.lodAt.set(c.x, c.z);
+      this.lodDir.set(fx, fz);
+      this.lodCone = cone;
+      this.updateLods(c.x, c.z, fx, fz, cone);
+    }
+    // the grass field sits ahead of the camera, where the eye is
+    const gx = c.x + fx * this.grassR * 0.42;
+    const gz = c.z + fz * this.grassR * 0.42;
     if ((this.grassAt.x - gx) ** 2 + (this.grassAt.y - gz) ** 2 > 6) {
       this.grassAt.set(gx, gz);
-      this.updateGrass(gx, gz);
+      this.updateGrass(gx, gz, c.x, c.z, fx, fz, cone);
     }
     for (const v of this.volunteers) {
       const d2 = (v.x - c.x) ** 2 + (v.z - c.z) ** 2;

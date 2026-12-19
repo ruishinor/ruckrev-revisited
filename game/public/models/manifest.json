@@ -36,21 +36,12 @@
     }
    },
    "file": "gear/gear.glb",
-   "kb": 118,
+   "kb": 141,
    "glbTris": 4468,
-   "drawCalls": 16,
+   "drawCalls": 4,
    "skins": 0,
    "roles": {
-    "ruck_10_fabric": "ruck_fabric",
-    "ruck_webbing": "webbing",
-    "ruck_patch": "ruck_patch",
-    "ruck_20_fabric": "ruck_fabric",
-    "ruck_webbing_charcoal": "webbing",
-    "ruck_30_fabric": "ruck_fabric",
-    "ruck_buckle": "buckle",
-    "ruck_orange": "ruck_accent",
-    "ruck_frame": "ruck_frame",
-    "ruck_45_fabric": "ruck_fabric"
+    "ruck": "ruck"
    }
   },
   "props": {
@@ -150,23 +141,12 @@
    },
    "tris_total": 11307,
    "file": "ruckers/cadre_f.glb",
-   "kb": 589,
+   "kb": 602,
    "glbTris": 11307,
-   "drawCalls": 12,
+   "drawCalls": 1,
    "skins": 1,
    "roles": {
-    "cadre_f_skin": "skin",
-    "cadre_f_kit_cap": "kit_cap",
-    "cadre_f_cap_lining": "kit_cap_lining",
-    "cadre_f_kit_bottom": "kit_bottom",
-    "cadre_f_brows": "brows",
-    "cadre_f_eyes": "eyes",
-    "cadre_f_hair": "hair",
-    "cadre_f_shoes": "shoes",
-    "cadre_f_webbing": "webbing",
-    "cadre_f_kit_vest": "kit_vest",
-    "cadre_f_reflective": "reflective",
-    "cadre_f_kit_under": "kit_under"
+    "cadre_f_character": "character"
    }
   },
   "cadre_m": {
@@ -211,23 +191,12 @@
    },
    "tris_total": 10080,
    "file": "ruckers/cadre_m.glb",
-   "kb": 471,
+   "kb": 499,
    "glbTris": 10080,
-   "drawCalls": 12,
+   "drawCalls": 1,
    "skins": 1,
    "roles": {
-    "cadre_m_skin": "skin",
-    "cadre_m_kit_cap": "kit_cap",
-    "cadre_m_cap_lining": "kit_cap_lining",
-    "cadre_m_kit_bottom": "kit_bottom",
-    "cadre_m_brows": "brows",
-    "cadre_m_eyes": "eyes",
-    "cadre_m_hair": "hair",
-    "cadre_m_shoes": "shoes",
-    "cadre_m_webbing": "webbing",
-    "cadre_m_kit_vest": "kit_vest",
-    "cadre_m_reflective": "reflective",
-    "cadre_m_kit_under": "kit_under"
+    "cadre_m_character": "character"
    }
   },
   "r1": {
@@ -270,19 +239,12 @@
    },
    "tris_total": 10294,
    "file": "ruckers/r1.glb",
-   "kb": 465,
+   "kb": 482,
    "glbTris": 10294,
-   "drawCalls": 8,
+   "drawCalls": 1,
    "skins": 1,
    "roles": {
-    "r1_skin": "skin",
-    "r1_kit_bottom": "kit_bottom",
-    "r1_brows": "brows",
-    "r1_eyes": "eyes",
-    "r1_hair": "hair",
-    "r1_shoes": "shoes",
-    "r1_webbing": "webbing",
-    "r1_kit_top": "kit_top"
+    "r1_character": "character"
    }
   },
   "r2": {
@@ -325,19 +287,12 @@
    },
    "tris_total": 8981,
    "file": "ruckers/r2.glb",
-   "kb": 442,
+   "kb": 462,
    "glbTris": 8981,
-   "drawCalls": 8,
+   "drawCalls": 1,
    "skins": 1,
    "roles": {
-    "r2_skin": "skin",
-    "r2_kit_bottom": "kit_bottom",
-    "r2_brows": "brows",
-    "r2_eyes": "eyes",
-    "r2_hair": "hair",
-    "r2_shoes": "shoes",
-    "r2_webbing": "webbing",
-    "r2_kit_top": "kit_top"
+    "r2_character": "character"
    }
   },
   "r3": {
@@ -381,21 +336,12 @@
    },
    "tris_total": 10560,
    "file": "ruckers/r3.glb",
-   "kb": 469,
+   "kb": 511,
    "glbTris": 10560,
-   "drawCalls": 10,
+   "drawCalls": 1,
    "skins": 1,
    "roles": {
-    "r3_skin": "skin",
-    "r3_kit_cap": "kit_cap",
-    "r3_cap_lining": "kit_cap_lining",
-    "r3_kit_bottom": "kit_bottom",
-    "r3_brows": "brows",
-    "r3_eyes": "eyes",
-    "r3_hair": "hair",
-    "r3_shoes": "shoes",
-    "r3_webbing": "webbing",
-    "r3_kit_top": "kit_top"
+    "r3_character": "character"
    }
   },
   "r4": {
@@ -439,21 +385,12 @@
    },
    "tris_total": 11070,
    "file": "ruckers/r4.glb",
-   "kb": 579,
+   "kb": 602,
    "glbTris": 11070,
-   "drawCalls": 10,
+   "drawCalls": 1,
    "skins": 1,
    "roles": {
-    "r4_skin": "skin",
-    "r4_kit_cap": "kit_cap",
-    "r4_cap_lining": "kit_cap_lining",
-    "r4_kit_bottom": "kit_bottom",
-    "r4_brows": "brows",
-    "r4_eyes": "eyes",
-    "r4_hair": "hair",
-    "r4_shoes": "shoes",
-    "r4_webbing": "webbing",
-    "r4_kit_top": "kit_top"
+    "r4_character": "character"
    }
   },
   "r5": {
@@ -497,21 +434,12 @@
    },
    "tris_total": 11168,
    "file": "ruckers/r5.glb",
-   "kb": 565,
+   "kb": 633,
    "glbTris": 11168,
-   "drawCalls": 10,
+   "drawCalls": 1,
    "skins": 1,
    "roles": {
-    "r5_skin": "skin",
-    "r5_kit_cap": "kit_cap",
-    "r5_cap_lining": "kit_cap_lining",
-    "r5_kit_bottom": "kit_bottom",
-    "r5_brows": "brows",
-    "r5_eyes": "eyes",
-    "r5_hair": "hair",
-    "r5_shoes": "shoes",
-    "r5_webbing": "webbing",
-    "r5_kit_top": "kit_top"
+    "r5_character": "character"
    }
   },
   "r6": {
@@ -554,19 +482,12 @@
    },
    "tris_total": 10235,
    "file": "ruckers/r6.glb",
-   "kb": 491,
+   "kb": 538,
    "glbTris": 10235,
-   "drawCalls": 8,
+   "drawCalls": 1,
    "skins": 1,
    "roles": {
-    "r6_skin": "skin",
-    "r6_kit_bottom": "kit_bottom",
-    "r6_brows": "brows",
-    "r6_eyes": "eyes",
-    "r6_hair": "hair",
-    "r6_shoes": "shoes",
-    "r6_webbing": "webbing",
-    "r6_kit_top": "kit_top"
+    "r6_character": "character"
    }
   },
   "r7": {
@@ -609,19 +530,12 @@
    },
    "tris_total": 10121,
    "file": "ruckers/r7.glb",
-   "kb": 505,
+   "kb": 534,
    "glbTris": 10121,
-   "drawCalls": 8,
+   "drawCalls": 1,
    "skins": 1,
    "roles": {
-    "r7_skin": "skin",
-    "r7_kit_bottom": "kit_bottom",
-    "r7_brows": "brows",
-    "r7_eyes": "eyes",
-    "r7_hair": "hair",
-    "r7_shoes": "shoes",
-    "r7_webbing": "webbing",
-    "r7_kit_top": "kit_top"
+    "r7_character": "character"
    }
   },
   "r8": {
@@ -665,21 +579,12 @@
    },
    "tris_total": 10979,
    "file": "ruckers/r8.glb",
-   "kb": 549,
+   "kb": 588,
    "glbTris": 10979,
-   "drawCalls": 10,
+   "drawCalls": 1,
    "skins": 1,
    "roles": {
-    "r8_skin": "skin",
-    "r8_kit_cap": "kit_cap",
-    "r8_cap_lining": "kit_cap_lining",
-    "r8_kit_bottom": "kit_bottom",
-    "r8_brows": "brows",
-    "r8_eyes": "eyes",
-    "r8_hair": "hair",
-    "r8_shoes": "shoes",
-    "r8_webbing": "webbing",
-    "r8_kit_top": "kit_top"
+    "r8_character": "character"
    }
   }
  }

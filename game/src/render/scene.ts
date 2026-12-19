@@ -4,6 +4,7 @@ import { angleDelta, clamp } from '../shared/math';
 import { WALK_SPEED } from '../shared/constants';
 import type { World } from '../shared/world';
 import { Fx } from './props';
+import { RuckerDecals } from './rucker';
 import { FOG_COLOR, SUN_DIR, WorldView } from './worldView';
 
 export type Quality = 'high' | 'low';
@@ -20,6 +21,8 @@ export class GameRenderer {
   readonly camera: THREE.PerspectiveCamera;
   readonly worldView: WorldView;
   readonly fx = new Fx();
+  /** Ground shadows and glow rings of every rucker on the field. */
+  readonly decals = new RuckerDecals();
   readonly sun: THREE.DirectionalLight;
   readonly dynamic = new THREE.Group();
   quality: Quality;
@@ -87,6 +90,7 @@ export class GameRenderer {
     this.scene.add(this.worldView.group);
     this.scene.add(this.dynamic);
     this.scene.add(this.fx.group);
+    this.scene.add(this.decals.group);
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -207,6 +211,9 @@ export class GameRenderer {
 
   render(dt: number) {
     this.adapt(dt);
+    this.camera.updateMatrixWorld();
+    this.worldView.cull(this.camera);
+    this.decals.update();
     this.renderer.render(this.scene, this.camera);
   }
 

@@ -268,7 +268,8 @@ def skin_to(obj, rig):
     mod.object = rig
 
 
-def export_glb(path, objects, *, animations=False):
+def export_glb(path, objects, *, animations=False, attributes=False):
+    """attributes: also export mesh attributes whose names start with an underscore (e.g. _MAT)."""
     bpy.ops.object.select_all(action='DESELECT')
     for o in objects:
         o.select_set(True)
@@ -295,5 +296,6 @@ def export_glb(path, objects, *, animations=False):
         export_cameras=False,
         export_lights=False,
         export_vertex_color='ACTIVE',
+        export_attributes=attributes,
         export_rest_position_armature=True,
     )

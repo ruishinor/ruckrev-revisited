@@ -23,6 +23,7 @@ import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
@@ -38,6 +39,27 @@ TRI_TARGET = {'hair': 2400, 'top': 2200, 'under': 1500, 'bottom': 1700, 'shoes':
 INFLATE = {'top': 0.0045, 'under': 0.0015, 'bottom': 0.0028, 'shoes': 0.0015}
 TEX = {'skin': 1024, 'hair': 512, 'top': 512, 'under': 256, 'bottom': 512, 'shoes': 512, 'eyes': 128, 'brows': 256}
 LOW_POLY_GARMENTS = {'cortu_jeans_shorts', 'cortu_cargo_pants'}
+
+# One texture atlas per character (see merge_character). Pixel rects (x, y, w, h), origin at the
+# bottom left as Blender stores image rows; every tile is its part's TEX size, so nothing is
+# resampled. Parts without a texture (webbing, cap, hi-vis vest) sample the white tile and get
+# their colour from the vertex colour, like every part's colour factor.
+ATLAS = (2048, 1280)
+TILES = {
+    'skin': (0, 256, 1024, 1024),
+    'top': (1024, 768, 512, 512),
+    'bottom': (1536, 768, 512, 512),
+    'hair': (1024, 256, 512, 512),
+    'shoes': (1536, 256, 512, 512),
+    'brows': (0, 0, 256, 256),
+    'under': (256, 0, 256, 256),
+    'eyes': (512, 128, 128, 128),
+    'white': (1792, 0, 256, 256),
+}
+TILE_OF_ROLE = {'skin': 'skin', 'kit_top': 'top', 'kit_bottom': 'bottom', 'hair': 'hair', 'shoes': 'shoes',
+                'brows': 'brows', 'kit_under': 'under', 'eyes': 'eyes'}
+# The normal-map atlas has the same layout at half the size (only the shorts and shoes have one).
+NORMAL_SCALE = 2
 
 
 def parse_args():
@@ -264,6 +286,193 @@ def stripe_vest(obj, z_bands, mat_reflective):
     bmx.free()
 
 
+def image_rgba(img, colour=True):
+    """An image's pixels as an (h, w, 4) float array, rows bottom-up, colour sRGB-encoded."""
+    w, h = img.size
+    a = np.empty(w * h * 4, np.float32)
+    img.pixels.foreach_get(a)
+    a = a.reshape(h, w, 4)
+    if colour and img.is_float:
+        # float images hold linear values; the atlas stores sRGB like the 8-bit textures
+        c = np.clip(a[..., :3], 0.0, 1.0)
+        a[..., :3] = np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(c, 1 / 2.4) - 0.055)
+    return a
+
+
+def fit(px, w, h):
+    """Resample to w x h: a box filter when shrinking by whole steps, nearest otherwise."""
+    ih, iw = px.shape[:2]
+    if (iw, ih) == (w, h):
+        return px
+    if iw % w == 0 and ih % h == 0:
+        return px.reshape(h, ih // h, w, iw // w, 4).mean(axis=(1, 3))
+    ys = ((np.arange(h) + 0.5) * ih / h).astype(int)
+    xs = ((np.arange(w) + 0.5) * iw / w).astype(int)
+    return px[ys][:, xs]
+
+
+def material_info(mat):
+    """What a part's material contributes to the merged character: its tile and per-vertex values."""
+    role = mat.get('rr_role', '')
+    b = next(n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    img = C.image_of(mat)
+    if 'rr_factor' in mat:
+        factor = [float(c) for c in mat['rr_factor']]
+    elif img is None:
+        factor = [float(c) for c in b.inputs['Base Color'].default_value]
+    else:
+        factor = [1.0, 1.0, 1.0, 1.0]
+    rough = float(b.inputs['Roughness'].default_value)
+    metal = float(b.inputs['Metallic'].default_value)
+    # the values art/optimize.mjs used to give each material: clothing and skin are matte
+    if role not in ('reflective', 'metal', 'glass'):
+        metal = 0.0
+        rough = max(rough, 0.62 if role == 'skin' else 0.82)
+    if img is not None and role not in TILE_OF_ROLE:
+        raise RuntimeError(f'{mat.name}: textured role {role!r} has no atlas tile')
+    return {
+        'role': role,
+        'tile': TILE_OF_ROLE[role] if img is not None else 'white',
+        'img': img,
+        'normal': C.image_of(mat, 'Normal'),
+        'factor': factor,
+        'mat': [1.0 if role == 'kit_top' else 0.0, rough, metal, float(mat.get('rr_emissive', 0.0) or 0.0)],
+        'mask': mat.get('rr_alpha') == 'mask',
+    }
+
+
+def apply_all_but_armature(obj):
+    """Bake every modifier except the armature into the mesh (rest pose, so the result is what export gave)."""
+    for mod in [m for m in obj.modifiers if m.type != 'ARMATURE']:
+        mod.show_viewport = True
+        with bpy.context.temp_override(object=obj, active_object=obj, selected_objects=[obj]):
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
+def merge_character(vid, rig, objs):
+    """One skinned mesh with one material: one draw call per character instead of one per part.
+
+    Every part's texture goes into one atlas (TILES) and its UVs into its tile; its colour
+    factor becomes the vertex colour, and the rest of its material becomes the _MAT vertex
+    attribute the renderer reads (src/render/assets.ts): x = team tint (the tee), y = roughness,
+    z = metalness, w = emissive as a fraction of the base colour. The rigid cap is skinned to
+    the head bone so it joins too. Returns the merged object.
+    """
+    W, H = ATLAS
+    base = np.zeros((H, W, 4), np.float32)
+    base[..., 3] = 1.0
+    x, y, w, h = TILES['white']
+    base[y:y + h, x:x + w] = 1.0
+    nW, nH = W // NORMAL_SCALE, H // NORMAL_SCALE
+    normal = np.empty((nH, nW, 4), np.float32)
+    normal[...] = (0.5, 0.5, 1.0, 1.0)
+    filled = set()
+    for obj in objs:
+        if obj.parent_type == 'BONE':
+            # rigid gear on a bone (the cap): weight it fully to that bone instead
+            bone = obj.parent_bone
+            mw = obj.matrix_world.copy()
+            obj.parent = None
+            obj.matrix_world = mw
+            apply_all_but_armature(obj)
+            g = obj.vertex_groups.new(name=bone)
+            g.add(list(range(len(obj.data.vertices))), 1.0, 'REPLACE')
+            C.skin_to(obj, rig)
+        apply_all_but_armature(obj)
+        me = obj.data
+        if me.shape_keys:
+            raise RuntimeError(f'{obj.name}: shape keys would block the merge')
+        # one UV map, one colour, one _MAT on every part, so join() lines them up by name
+        for uv in list(me.uv_layers)[1:]:
+            me.uv_layers.remove(uv)
+        if not me.uv_layers:
+            me.uv_layers.new(name='UVMap')
+        me.uv_layers[0].name = 'UVMap'
+        for ca in list(me.color_attributes):
+            me.color_attributes.remove(ca)
+        me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
+        me.attributes.new('_MAT', 'FLOAT_COLOR', 'CORNER')
+        n = len(me.loops)
+        uv = np.empty(n * 2, np.float32)
+        me.uv_layers[0].data.foreach_get('uv', uv)
+        uv = uv.reshape(n, 2)
+        cols = np.empty((n, 4), np.float32)
+        mats = np.empty((n, 4), np.float32)
+        pmat = np.empty(len(me.polygons), np.int32)
+        me.polygons.foreach_get('material_index', pmat)
+        ptot = np.empty(len(me.polygons), np.int32)
+        me.polygons.foreach_get('loop_total', ptot)
+        lmat = np.repeat(pmat, ptot)
+        for k, mat in enumerate(me.materials):
+            sel = lmat == k
+            if not sel.any() or mat is None:
+                continue
+            info = material_info(mat)
+            tile = info['tile']
+            tx, ty, tw, th = TILES[tile]
+            if tile == 'white':
+                uv[sel] = ((tx + tw / 2) / W, (ty + th / 2) / H)
+            else:
+                # half a texel in from the tile's edge, so filtering never reads the neighbour
+                u = np.clip(uv[sel], 0.0, 1.0)
+                uv[sel, 0] = (tx + 0.5 + u[:, 0] * (tw - 1)) / W
+                uv[sel, 1] = (ty + 0.5 + u[:, 1] * (th - 1)) / H
+                if tile not in filled:
+                    px = fit(image_rgba(info['img']), tw, th).copy()
+                    if not info['mask']:
+                        px[..., 3] = 1.0
+                    base[ty:ty + th, tx:tx + tw] = px
+                    if info['normal'] is not None:
+                        npx = fit(image_rgba(info['normal'], colour=False), tw // NORMAL_SCALE, th // NORMAL_SCALE)
+                        v = npx[..., :3] * 2 - 1
+                        v /= np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-6)
+                        npx = np.concatenate([v * 0.5 + 0.5, np.ones_like(npx[..., :1])], axis=-1)
+                        nx, ny = tx // NORMAL_SCALE, ty // NORMAL_SCALE
+                        normal[ny:ny + npx.shape[0], nx:nx + npx.shape[1]] = npx
+                    filled.add(tile)
+            cols[sel] = info['factor']
+            mats[sel] = info['mat']
+        me.uv_layers[0].data.foreach_set('uv', uv.ravel())
+        # look the attributes up again: adding one can leave older references stale
+        col = me.color_attributes['Col']
+        col.data.foreach_set('color', cols.ravel())
+        me.attributes['_MAT'].data.foreach_set('color', mats.ravel())
+        me.color_attributes.active_color = col
+        me.color_attributes.render_color_index = me.color_attributes.find('Col')
+    body = C.join_objects(objs, f'{vid}_body')
+    # the atlas material: base colour with the hair and brows cut-outs in its alpha, and normals
+    def save(arr, name, colorspace):
+        img = bpy.data.images.new(name, arr.shape[1], arr.shape[0], alpha=True)
+        img.colorspace_settings.name = colorspace
+        img.pixels.foreach_set(np.ascontiguousarray(arr, np.float32).ravel())
+        img.filepath_raw = os.path.join(C.TMP, f'{name}.png')
+        img.file_format = 'PNG'
+        img.save()
+        return img
+    m = bpy.data.materials.new(f'{vid}_character')
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes['Principled BSDF']
+    tex = nt.nodes.new('ShaderNodeTexImage')
+    tex.image = save(base, f'{vid}_atlas', 'sRGB')
+    nt.links.new(tex.outputs['Color'], b.inputs['Base Color'])
+    nt.links.new(tex.outputs['Alpha'], b.inputs['Alpha'])
+    ntex = nt.nodes.new('ShaderNodeTexImage')
+    ntex.image = save(normal, f'{vid}_atlas_n', 'Non-Color')
+    nmap = nt.nodes.new('ShaderNodeNormalMap')
+    nt.links.new(ntex.outputs['Color'], nmap.inputs['Color'])
+    nt.links.new(nmap.outputs['Normal'], b.inputs['Normal'])
+    b.inputs['Roughness'].default_value = 0.82
+    b.inputs['Metallic'].default_value = 0.0
+    C.set_role(m, 'character', alpha='mask')
+    me = body.data
+    me.materials.clear()
+    me.materials.append(m)
+    me.polygons.foreach_set('material_index', np.zeros(len(me.polygons), np.int32))
+    me.update()
+    return body
+
+
 def build(v, out_dir):
     C.reset_scene()
     vid = v['id']
@@ -466,8 +675,7 @@ def build(v, out_dir):
 
     # ---- stats + export --------------------------------------------------
     bpy.context.view_layer.update()
-    export_objs = [rig] + list(parts.values()) + gear + sockets
-    meshes = [o for o in export_objs if o.type == 'MESH']
+    meshes = list(parts.values()) + gear
     stats = {
         'id': vid, 'role': v.get('role', 'rucker'), 'sex': v['sex'],
         'height': round(max(co.z for co in body_verts), 3),
@@ -476,10 +684,12 @@ def build(v, out_dir):
         'sockets': {s.name: [round(c, 4) for c in s.matrix_world.translation] for s in sockets},
     }
     stats['tris_total'] = sum(stats['tris'].values())
+    # parts measured, now one mesh and one material: one draw call
+    body = merge_character(vid, rig, meshes)
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, f'{vid}.json'), 'w') as f:
         json.dump(stats, f, indent=1)
-    C.export_glb(os.path.join(out_dir, f'{vid}.glb'), export_objs)
+    C.export_glb(os.path.join(out_dir, f'{vid}.glb'), [rig, body] + sockets, attributes=True)
     print(f"=== {vid}: {stats['tris_total']} tris, height {stats['height']} m")
     return stats
 

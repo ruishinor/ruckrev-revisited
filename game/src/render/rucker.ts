@@ -23,7 +23,91 @@ function mat(color: string): THREE.MeshLambertMaterial {
   return m;
 }
 
-let shadowTex: THREE.Texture | null = null;
+const SHADOW_AT = new THREE.Matrix4().makeTranslation(0, 0.04, 0);
+const GLOW_AT = new THREE.Matrix4().makeTranslation(0, 0.06, 0);
+const _dm = new THREE.Matrix4();
+
+/**
+ * Every rucker's soft ground shadow and glow ring, as two instanced meshes: two draw calls for
+ * the whole field instead of two per rucker. Each RuckerView holds a slot; update() places
+ * them all just before the frame is drawn.
+ */
+export class RuckerDecals {
+  readonly group = new THREE.Group();
+  private readonly shadows: THREE.InstancedMesh;
+  private readonly glows: THREE.InstancedMesh;
+  private readonly glowOpacity: THREE.InstancedBufferAttribute;
+  private readonly views: (RuckerView | null)[] = [];
+
+  constructor(private readonly capacity = 32) {
+    this.group.name = 'decals';
+    const shadowTex = radialTexture('rgba(0,0,0,0.5)', 'rgba(0,0,0,0)');
+    this.shadows = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(1.4, 1.4).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
+      capacity,
+    );
+    this.shadows.renderOrder = 3;
+    this.shadows.name = 'blob';
+    const glowGeo = new THREE.RingGeometry(0.55, 0.75, 24).rotateX(-Math.PI / 2);
+    this.glowOpacity = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
+    glowGeo.setAttribute('aOpacity', this.glowOpacity);
+    // flat on the ground: one face in view, so one pass draws it
+    const glowMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
+    glowMat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float aOpacity;\nvarying float vOpacity;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOpacity = aOpacity;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vOpacity;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vOpacity;');
+    };
+    glowMat.customProgramCacheKey = () => 'rucker-glow';
+    this.glows = new THREE.InstancedMesh(glowGeo, glowMat, capacity);
+    this.glows.name = 'glow';
+    this.glows.setColorAt(0, new THREE.Color('#ffd24a'));
+    for (const im of [this.shadows, this.glows]) {
+      im.count = 0;
+      im.frustumCulled = false;
+      this.group.add(im);
+    }
+  }
+
+  add(view: RuckerView): number {
+    let slot = this.views.indexOf(null);
+    if (slot < 0) slot = this.views.push(view) - 1;
+    else this.views[slot] = view;
+    if (slot >= this.capacity) throw new Error('RuckerDecals is full');
+    return slot;
+  }
+
+  remove(slot: number) {
+    this.views[slot] = null;
+  }
+
+  /** Put every rucker's shadow and glow under it, packed: hidden ones are left out of the draw. */
+  update() {
+    let ns = 0;
+    let ng = 0;
+    for (const v of this.views) {
+      const root = v?.root;
+      if (!v || !root || !root.visible || !root.parent) continue;
+      root.updateWorldMatrix(true, false);
+      if (v.shadowShown) this.shadows.setMatrixAt(ns++, _dm.multiplyMatrices(root.matrixWorld, SHADOW_AT));
+      if (v.glowOpacity > 0) {
+        this.glows.setMatrixAt(ng, _dm.multiplyMatrices(root.matrixWorld, GLOW_AT));
+        this.glows.setColorAt(ng, v.glowColor);
+        this.glowOpacity.setX(ng++, v.glowOpacity);
+      }
+    }
+    this.shadows.count = ns;
+    this.glows.count = ng;
+    this.shadows.instanceMatrix.needsUpdate = true;
+    this.glows.instanceMatrix.needsUpdate = true;
+    this.glows.instanceColor!.needsUpdate = true;
+    this.glowOpacity.needsUpdate = true;
+  }
+}
 
 function box(w: number, h: number, d: number, color: string, y = 0, x = 0, z = 0): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
@@ -56,8 +140,11 @@ export class RuckerView {
   private box: BoxBody | null = null;
   private human: HumanBody | null = null;
   private tag: THREE.Sprite | null = null;
-  private shadow: THREE.Mesh;
-  private sprintGlow: THREE.Mesh;
+  /** Read by RuckerDecals: the ground shadow shows unless this rucker is being carried. */
+  shadowShown = true;
+  readonly glowColor = new THREE.Color('#ffd24a');
+  glowOpacity = 0;
+  private readonly decalSlot: number;
   private load: number;
   private lastHeading = Number.NaN;
   private turn = 0;
@@ -70,24 +157,10 @@ export class RuckerView {
     readonly packLb: number,
     showTag: boolean,
     tagSub: string,
+    private readonly decals: RuckerDecals,
   ) {
     this.load = Math.min(1, packLb / 45);
-    if (!shadowTex) shadowTex = radialTexture('rgba(0,0,0,0.5)', 'rgba(0,0,0,0)');
-    this.shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.4, 1.4),
-      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
-    );
-    this.shadow.rotation.x = -Math.PI / 2;
-    this.shadow.position.y = 0.04;
-    this.shadow.renderOrder = 3;
-    this.root.add(this.shadow);
-    this.sprintGlow = new THREE.Mesh(
-      new THREE.RingGeometry(0.55, 0.75, 24),
-      new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),
-    );
-    this.sprintGlow.rotation.x = -Math.PI / 2;
-    this.sprintGlow.position.y = 0.06;
-    this.root.add(this.sprintGlow);
+    this.decalSlot = decals.add(this);
     const id = riderId(skin);
     if (!this.useHuman(id)) {
       this.box = new BoxBody(team, skin, packLb);
@@ -139,14 +212,14 @@ export class RuckerView {
     sp.scale.set(h * aspect, h, 1);
     sp.position.y = 2.55;
     sp.renderOrder = 10;
+    sp.name = 'tag';
     this.tag = sp;
     this.root.add(sp);
   }
 
   setGlow(color: string | null, opacity: number) {
-    const m = this.sprintGlow.material as THREE.MeshBasicMaterial;
-    if (color) m.color.set(color);
-    m.opacity = opacity;
+    if (color) this.glowColor.set(color);
+    this.glowOpacity = opacity;
   }
 
   /** Hand-to-mouth sip, layered over whatever the body is doing (detailed body only). */
@@ -171,7 +244,7 @@ export class RuckerView {
     if (this.human) {
       this.human.update({ dt, speed, sprint, pose, grade, load: this.load, fatigue: extra?.fatigue ?? 0, limp: extra?.limp ?? 0, turn: this.turn });
     } else this.box?.animate(dt, speed, sprint, pose, grade);
-    this.shadow.visible = pose !== 'carried';
+    this.shadowShown = pose !== 'carried';
   }
 
   /** Put a carried teammate across this rucker's shoulders. Call after this view's animate(). */
@@ -188,6 +261,7 @@ export class RuckerView {
 
   dispose() {
     this.disposed = true;
+    this.decals.remove(this.decalSlot);
     this.box?.dispose();
     (this.tag?.material as THREE.SpriteMaterial | undefined)?.map?.dispose();
   }

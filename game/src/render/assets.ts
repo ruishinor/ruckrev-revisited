@@ -94,16 +94,22 @@ export function riderId(skin: number): string {
   return RUCKER_IDS[((skin % RUCKER_IDS.length) + RUCKER_IDS.length) % RUCKER_IDS.length];
 }
 
-// Parts small enough that their shadow adds nothing but a draw call.
-const NO_SHADOW = new Set(['eyes', 'brows', 'webbing', 'shoes', 'kit_cap_lining', 'buckle', 'ruck_patch', 'reflective', 'kit_under']);
+/** glTF's _MAT arrives as _mat; the shaders read it as aMat. */
+function renameMaterialValues(g: THREE.BufferGeometry) {
+  if (g.attributes._mat && !g.attributes.aMat) {
+    g.setAttribute('aMat', g.attributes._mat);
+    g.deleteAttribute('_mat');
+  }
+}
 
 function prepare(gltf: GLTF) {
   gltf.scene.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
+    renameMaterialValues(m.geometry);
     const mats = Array.isArray(m.material) ? m.material : [m.material];
-    const role = (mats[0]?.userData?.role as string | undefined) ?? '';
-    m.castShadow = !NO_SHADOW.has(role);
+    // characters and rucks are one mesh each now: the whole of it casts the shadow
+    m.castShadow = true;
     m.receiveShadow = false;
     for (const mat of mats) {
       // the pipeline bakes the look into factors; keep the shading cheap and matte
@@ -140,20 +146,63 @@ function sameBind(a: THREE.Skeleton, b: THREE.Skeleton): boolean {
 // every pose, including the burpee plank and the carried drape.
 const BODY_SPHERE = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.6);
 
-const tintCache = new Map<string, THREE.Material>();
-function teamTint(mat: THREE.Material, team: number): THREE.Material {
+/**
+ * Per-vertex material values of the merged models (art/blender/build_ruckers.py merge_character,
+ * build_gear.py), in the aMat attribute: x = tint by the team colour (the tee), y = roughness,
+ * z = metalness, w = emissive as a share of the base colour. One material, so one draw call,
+ * for a whole character with its skin, kit, hair and gear.
+ */
+function useMaterialValues(m: THREE.MeshStandardMaterial, team: THREE.Color) {
+  const uTeam = { value: team };
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTeam = uTeam;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 aMat;\nvarying vec4 vMat;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uTeam;\nvarying vec4 vMat;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(1.0), uTeam, vMat.x);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vMat.y;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vMat.z;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vMat.w;');
+  };
+  m.customProgramCacheKey = () => 'rr-material-values';
+}
+
+const WHITE = new THREE.Color(1, 1, 1);
+const teamCache = new Map<string, THREE.Material>();
+/** The character's material for a team (null: no team, e.g. course staff): only the tint differs. */
+function teamMaterial(mat: THREE.MeshStandardMaterial, team: number | null): THREE.Material {
   const key = `${mat.uuid}:${team}`;
-  let t = tintCache.get(key);
+  let t = teamCache.get(key);
   if (!t) {
-    const c = mat.clone() as THREE.MeshStandardMaterial;
-    c.color.set(TEAM_COLORS[team] ?? TEAM_COLORS[0]);
-    tintCache.set(key, c);
+    const c = mat.clone();
+    useMaterialValues(c, team === null ? WHITE : new THREE.Color(TEAM_COLORS[team] ?? TEAM_COLORS[0]));
+    teamCache.set(key, c);
     t = c;
   }
   return t;
 }
 
-/** A posable copy of a character model: team-coloured tee, shared skeleton. */
+/**
+ * For pages that load a character with their own GLTFLoader (the lookdev page): give it the
+ * game's material, the tee in `tee` (or untinted with null).
+ */
+export function wearColours(root: THREE.Object3D, tee: THREE.ColorRepresentation | null) {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    renameMaterialValues(m.geometry);
+    const mat = m.material as THREE.MeshStandardMaterial;
+    if (Array.isArray(m.material) || mat.userData?.role !== 'character') return;
+    const c = mat.clone();
+    c.envMapIntensity = 0;
+    useMaterialValues(c, tee === null ? WHITE : new THREE.Color(tee));
+    m.material = c;
+  });
+}
+
+/** A posable copy of a character model: team-coloured tee, one draw call, shared skeleton. */
 export function instantiateCharacter(id: string, team: number | null): THREE.Object3D | null {
   const g = modelNow(id);
   if (!g) return null;
@@ -164,8 +213,8 @@ export function instantiateCharacter(id: string, team: number | null): THREE.Obj
     const m = o as THREE.SkinnedMesh;
     if (!m.isMesh) return;
     if (m.isSkinnedMesh) m.boundingSphere = BODY_SPHERE.clone();
-    const mat = m.material as THREE.Material;
-    if (team !== null && !Array.isArray(m.material) && mat.userData?.role === 'kit_top') m.material = teamTint(mat, team);
+    const mat = m.material as THREE.MeshStandardMaterial;
+    if (!Array.isArray(m.material) && mat.userData?.role === 'character') m.material = teamMaterial(mat, team);
   });
   return root;
 }
@@ -181,37 +230,43 @@ export function instantiateRuck(packLb: number): { ruck: THREE.Object3D; mount: 
   ruck.position.set(0, 0, 0);
   ruck.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (m.isMesh && (m.material as THREE.Material).userData?.role === 'ruck_patch') m.material = patchMaterial();
+    if (m.isMesh && (m.material as THREE.Material).userData?.role === 'ruck') m.material = ruckMaterial();
   });
   return { ruck, mount: ruck.getObjectByName(`${id}_mount_flag`) ?? null };
 }
 
-let patchMat: THREE.MeshStandardMaterial | null = null;
+let ruckMat: THREE.MeshStandardMaterial | null = null;
 /**
- * The brand patch on every ruck: the hex mark on a dark ground, redrawn when the logo image
- * arrives. 3:2 like the patches (build_gear.py maps a patch's outer face to the whole canvas).
+ * Every ruck's one material (art/blender/build_gear.py merges each ruck into one mesh): the
+ * colours are vertex colours, the roughness is in aMat, and the map is the canvas below. Its top
+ * half is the brand patch, the hex mark on a dark ground (3:2, like the patches), redrawn when the
+ * logo image arrives; under it a band of that ground for the patch's edges, then white for
+ * every other face.
  */
-function patchMaterial(): THREE.MeshStandardMaterial {
-  if (patchMat) return patchMat;
+function ruckMaterial(): THREE.MeshStandardMaterial {
+  if (ruckMat) return ruckMat;
   const c = document.createElement('canvas');
   c.width = 192;
-  c.height = 128;
+  c.height = 256;
   const draw = () => {
     const ctx = c.getContext('2d')!;
     ctx.fillStyle = '#16191b';
-    ctx.fillRect(0, 0, c.width, c.height);
-    drawMark(ctx, c.width / 2, c.height / 2, 112);
+    ctx.fillRect(0, 0, 192, 192);
+    drawMark(ctx, 96, 64, 112);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 192, 192, 64);
   };
   draw();
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   // glTF UVs start at the top of the image
   tex.flipY = false;
-  patchMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, metalness: 0 });
-  patchMat.userData.role = 'ruck_patch';
+  ruckMat = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.85, metalness: 0, envMapIntensity: 0 });
+  ruckMat.userData.role = 'ruck';
+  useMaterialValues(ruckMat, WHITE);
   void loadLogo().then(() => {
     draw();
     tex.needsUpdate = true;
   });
-  return patchMat;
+  return ruckMat;
 }

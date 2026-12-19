@@ -66,17 +66,25 @@ MakeHuman's proxy fitting, then recoloured and adjusted in code.
 - **Variety:** 8 rucker variants mixing sex, age, build, skin tone and hair; every match
   uses the least-used variants first, so a squad never looks cloned.
 - **Kit:** a team-coloured tee (built near-white, tinted at runtime), shorts or tights in
-  a `kit_*` colour, trail shoes, optional cap. Ruckers have a `kit_top` material **[check]**.
+  a `kit_*` colour, trail shoes, optional cap. The tee is what takes the team tint
+  **[check]**.
 - **Course staff:** two cadre volunteers in a hi-vis vest with reflective bands, and a cap.
-  They have a `kit_vest` material **[check]**.
+  Nothing on them takes a team tint, and the vest glows faintly **[check]**.
 - **Gear:** a ruck chosen by pack weight (see [Rucks](#rucks)), shoulder and sternum
   straps fitted to each body, and a dark brand patch with the hex R mark. The team flag
   pole rides at the ruck's top left (`*_mount_flag`) **[check]**: in the side pocket of
   the slab rucks, on the frame of the ALICE pack. Its cloth trails at 45 degrees so the
   chase camera sees it.
-- **Materials:** matte. Roughness at least 0.82, skin 0.62, no metalness except buckles
-  **[check]**. No image textures: colour lives in materials and vertex colours, and the
-  only runtime texture is the brand mark.
+- **Materials:** matte. Roughness at least 0.82, skin 0.62, no metalness except the
+  reflective bands **[check]**. Skin, hair, eyes and garments keep their MakeHuman
+  textures; every other colour is a flat palette colour.
+- **One draw call per body** **[check]**: `merge_character()` in the script joins every
+  part (body, garments, hair, eyes, brows, cap) into one skinned mesh with one material.
+  The parts' textures share one 2048 × 1280 atlas and their normal maps a half-size normal
+  atlas; each part's colour rides in the vertex colour, and its team tint, roughness,
+  metalness and emissive in the custom `_MAT` attribute **[check]**, which
+  `useMaterialValues()` in `src/render/assets.ts` reads. Every part casts a shadow, shoes
+  and cap included.
 - **Rig:** one 53-bone game skeleton shared by every part **[check]**, plus the sockets
   `socket_ruck`, `socket_head`, `socket_hand_l` and `socket_hand_r` **[check]**.
 
@@ -95,8 +103,12 @@ serious pack:
 
 - **Unbranded:** no maker names, logos, labels or tags on any pack. The one mark is the
   game's brand patch.
-- **The patch is 3:2** and its outer face maps to the whole brand-mark canvas
-  (`patch()` in the script, `patchMaterial()` in `src/render/assets.ts`). Keep both at 3:2.
+- **The patch is 3:2** and its outer face maps to the 192 × 128 brand-mark area at the
+  top of the ruck's canvas (`patch()` in the script, `ruckMaterial()` in
+  `src/render/assets.ts`). Keep both at 3:2.
+- **One draw call per ruck** **[check]**: `merge_ruck()` joins the parts into one mesh.
+  Each part's colour rides in the vertex colour and its roughness in `_MAT`; every face
+  but the patch samples the white strip at the bottom of the canvas.
 - **Fit:** the contact face sits at the origin and the pack extends behind the body. The
   slab and YOMP-style rucks ride high, between the shoulder blades; the ALICE pack rides
   low, its kidney pad on the lower back. No part may clip the hips, buttocks or swinging
@@ -216,28 +228,57 @@ Sources for the paces, the gaits and the load-carriage risks:
 |---|---|---|
 | Triangles per frame | 400k | 200k |
 | Draw calls per frame | 130 | 80 |
-| Measured on the title screen (no ruckers), Dec 2026 | ~340k, 106 | ~187k, 79 |
-| Measured in a solo match (5 ruckers), Dec 2026 | ~408k, 249 **over** | ~233k, 163 **over** |
 
-The match is over budget on both profiles; it was before the rucking realism pass too.
-Most of it is the ruckers: each body is 8 to 10 draw calls, plus 3 to 5 for its ruck.
-Merging each rucker's parts into fewer draws is the next performance task.
+| Measured in a solo match (4 ruckers), Dec 2026 | Desktop (high) | Phone (low) |
+|---|---|---|
+| Marching, after six seconds | 304k, 88 | 141k, 63 |
+| Worst of 260 views around the course | 381k, 89 | 155k, 61 |
+| Before the work below: marching | 401k, 241 | 245k, 185 |
+| Before the work below: worst view | 509k, 338 | 264k, 191 |
 
-To measure: `renderer.info.render` in the browser, with the dev hook `window.__rr` in
-`npm run dev`. Measure in a match as well as on the title screen: the title has no
-ruckers.
+What keeps a match in budget:
+
+- **One draw call per body and one per ruck** (section 4): four ruckers cost 8 draws, not
+  about 50.
+- **Terrain and mountain range: one draw each.** Their chunks (32 m of terrain, 15 degrees
+  of range) are tested against the view every frame, and the visible ones are written into
+  the index whenever that set changes (`ChunkedMesh` in `src/render/chunked.ts`).
+- **Clouds: one draw.** Every puff is a camera-facing quad in one mesh, sorted back to front
+  (`CloudLayer` in `src/render/worldView.ts`).
+- **Static props: one draw** (two on desktop: with and without shadows). Stakes, flag
+  poles, tent frames, tables, jugs and arch frames are merged into one mesh at load.
+- **Instanced, and only what shows:** trees, bushes, rocks and grass are one draw call per
+  model and detail level; pickups, blob shadows and glow rings one per kind (desktop adds
+  the shadow pass). Only the instances that show are packed into them: those on the field
+  and, for pickups and the scenery, in view. An instance hidden by scaling it to zero would
+  still count its triangles.
+- **Out of view, shadow only:** scenery that casts shadows keeps everything near the camera
+  in the shadow pass, since a tree behind the camera can shade the trail ahead, but the
+  colour pass draws only what is in view.
+- **Transparent rings and beams draw once:** `forceSinglePass` on double-sided transparent
+  materials, which three.js otherwise draws twice (back faces, then front).
+- **Scenery out of view is skipped** with 30 degrees of margin, and everything within 24 m
+  stays. On phones a tree's near and middle levels (shadows to 50 m on desktop, detail to
+  95 m) are one draw.
+
+To measure: `npm run dev`, then `node scripts/frame-budget.cjs phone --sweep` (or
+`desktop`). It plays a solo match with a 45 lb pack and reads `renderer.info.render` while
+marching. With `--sweep` it then pauses, puts the camera every 15 m around the course looking
+four ways with the squad alongside, and reports the worst view. It needs Playwright with
+Chromium (`CHROMIUM=` points it at another browser) and fails when a frame is over budget.
+The title screen costs less than a match: it has no ruckers.
 
 | Asset | Budget **[check]** |
 |---|---|
-| Rucker | 12k tris, 10 draw calls, 650 KB |
-| Course staff | 12k tris, 12 draw calls, 650 KB |
-| Gear (all four rucks) | 5 draw calls per ruck, 150 KB |
+| Rucker | 12k tris, 1 draw call, 650 KB |
+| Course staff | 12k tris, 1 draw call, 650 KB |
+| Gear (all four rucks) | 1 draw call per ruck, 150 KB |
 | Props file | 8000 tris total, 300 KB, one draw call per prop plus its banner |
 | Trees | full 700, LOD 120, far 40 tris |
 | Bushes and rocks | 300 / 350 full, 80 / 100 LOD |
 | Grass tuft | 40 tris |
 | Small props, pickups, landmarks | 300, 500 and 900 tris |
-| Textures | at most 1024 px |
+| Textures | at most 1024 px; a character's atlas 2048 px |
 
 LOD distances (`src/render/decor.ts`):
 - Trees: full detail to 95 m, casting shadows to 50 m; LOD to 230 m; the far shape beyond.
@@ -262,7 +303,10 @@ item lists the usual cause.
 - *Feet sliding (moonwalking):* stride or cadence out of step with ground speed.
 - *Arms through the torso or ruck:* swing amplitude or clavicle too wide for the build.
 - *Plastic or shiny skin and clothes:* roughness below 0.6, or metalness on fabric **[check]**.
-- *Tee not in the team colour:* `kit_top` missing or not neutral **[check]**.
+- *Tee not in the team colour:* the tee lost its tint flag (`_MAT.x`) or isn't built
+  near-white **[check]**.
+- *A part in the wrong colour, or glowing, after a rebuild:* its vertex colour or `_MAT`
+  values were not written; `merge_character()` or `merge_ruck()` in the Blender scripts.
 - *Feet floating or sunk:* root offset against ground height.
 - *Flag pole growing out of the spine:* the ruck's flag mount was lost in optimization **[check]**.
 - *A maker's name or logo on a pack:* packs are unbranded; the only mark is our patch.
@@ -299,6 +343,10 @@ item lists the usual cause.
 
 **Performance**
 - *Stutter on phones:* over the frame budget. Measure before adding detail.
+- *Trees, rocks or pickups popping in at the edge of the screen:* the view-cone margin
+  (`VIEW_MARGIN` in `decor.ts`) or the pickups' culling margin is too tight.
+- *A hole in the ground at the edge of the screen:* a terrain chunk's bounds are wrong
+  (`src/render/chunked.ts`).
 
 ## 11. How to work
 

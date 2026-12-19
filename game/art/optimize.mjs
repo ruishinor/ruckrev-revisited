@@ -7,7 +7,8 @@
 // extras): rr_role, rr_factor (base colour factor), rr_alpha ('mask'),
 // rr_emissive. This step turns those into real glTF material settings, then
 // prunes, deduplicates and quantizes (KHR_mesh_quantization: no WASM decoder
-// needed in the browser).
+// needed in the browser). Merged models carry the rest of their materials per
+// vertex in the custom _MAT attribute, quantized like any other.
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, join as joinPrimitives, prune, quantize, weld } from '@gltf-transform/functions';
@@ -65,17 +66,19 @@ function applyMaterialIntent(doc) {
   return roles;
 }
 
-// Roles the game paints a canvas texture onto at runtime (brand banners, the ruck patch):
-// their UVs must survive even though the file has no texture for them.
-const runtimeTextured = (role) => typeof role === 'string' && (role.startsWith('banner') || role === 'ruck_patch');
+// Roles the game paints a canvas texture onto at runtime (brand banners, the rucks with their
+// patch): their UVs must survive even though the file has no texture for them.
+const runtimeTextured = (role) => typeof role === 'string' && (role.startsWith('banner') || role === 'ruck');
 
 /** prune()'s attribute cleanup, minus the runtime-textured UVs it would also remove. */
 function dropUnusedAttributes(doc) {
   for (const mesh of doc.getRoot().listMeshes()) {
     for (const prim of mesh.listPrimitives()) {
       const mat = prim.getMaterial();
-      if (!mat || runtimeTextured(mat.getExtras()?.role)) continue;
-      const textured = [mat.getBaseColorTexture(), mat.getNormalTexture(), mat.getEmissiveTexture(), mat.getOcclusionTexture(), mat.getMetallicRoughnessTexture()].some(Boolean);
+      if (!mat) continue;
+      const textured =
+        runtimeTextured(mat.getExtras()?.role) ||
+        [mat.getBaseColorTexture(), mat.getNormalTexture(), mat.getEmissiveTexture(), mat.getOcclusionTexture(), mat.getMetallicRoughnessTexture()].some(Boolean);
       for (const s of prim.listSemantics()) {
         const unused = (!textured && (s.startsWith('TEXCOORD_') || s === 'TANGENT')) || (s.startsWith('COLOR_') && s !== 'COLOR_0');
         if (unused) prim.setAttribute(s, null);
@@ -109,8 +112,9 @@ async function processFile(src) {
   await doc.transform(
     weld(),
     dedup(),
-    // props: merge sibling parts that share a material (one draw call each). join() skips
-    // skinned meshes, so characters merge their parts in Blender instead.
+    // props: merge sibling parts that share a material (one draw call each). Characters and
+    // rucks arrive as one mesh with one material already (merged in Blender: an atlas and
+    // vertex colours), and join() would skip skinned meshes anyway.
     // Only parts inside a prop are joined, never the props themselves (top-level nodes).
     // join()'s own cleanup prunes every empty leaf node, sockets and flag mounts included, so it
     // is off here and dropEmptyNodes() removes only the leftovers.
@@ -120,7 +124,11 @@ async function processFile(src) {
     prune({ keepAttributes: true, keepLeaves: true }),
     // one quantization volume for the whole file: per-mesh volumes would give every
     // skinned mesh its own copy of the skin (different inverse bind matrices)
-    quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12, quantizeColor: 16, quantizeWeight: 8, quantizationVolume: 'scene' }),
+    // _MAT (team tint, roughness, metalness, emissive per vertex) needs no more than 8 bits.
+    // Rucks are flat-coloured parts with no normal map, merged into one mesh that carries its
+    // colour per vertex: 8-bit normals are plenty there, and keep gear.glb near the size it had
+    // as separate parts. (Colours stay 16-bit: 8-bit linear visibly shifts the near-black webbing.)
+    quantize({ quantizePosition: 14, quantizeNormal: Object.values(roles).includes('ruck') ? 8 : 10, quantizeTexcoord: 12, quantizeColor: 16, quantizeWeight: 8, quantizeGeneric: 8, quantizationVolume: 'scene' }),
     // ...so the copies quantize() made are identical again and collapse to one skin
     dedup(),
   );

@@ -3,7 +3,7 @@
 // (other views: ?lineup=1, ?anim=march, ?carry=1, ?props=1, ?packs=1)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { loadModel } from '../render/assets';
+import { loadModel, wearColours } from '../render/assets';
 import { HumanBody } from '../render/human/humanBody';
 import { MotionDriver, type MotionPose } from '../render/human/motion';
 import { HumanRig } from '../render/human/rig';
@@ -41,12 +41,9 @@ else loader.load(`/models/ruckers/${id}.glb`, (gltf) => {
   const root = gltf.scene;
   root.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (m.isMesh) {
-      m.castShadow = true;
-      const mat = m.material as THREE.MeshStandardMaterial;
-      if (mat.userData.role === 'kit_top') mat.color.set('#d8392b');
-    }
+    if (m.isMesh) m.castShadow = true;
   });
+  wearColours(root, '#d8392b');
   scene.add(root);
   const bones: Record<string, THREE.Bone> = {};
   root.traverse((o) => {
@@ -98,11 +95,10 @@ async function lineup() {
     g.scene.position.x = (i - (ids.length - 1) / 2) * 0.95;
     g.scene.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
-      m.castShadow = true;
-      const mat = m.material as THREE.MeshStandardMaterial;
-      if (mat.userData.role === 'kit_top') mat.color.set(team[i % 2]);
+      if (m.isMesh) m.castShadow = true;
     });
+    // course staff wear hi-vis, not a team colour
+    wearColours(g.scene, manifest.assets[ids[i]].role === 'cadre' ? null : team[i % 2]);
     scene.add(g.scene);
   });
   const w = canvas.clientWidth;
@@ -134,9 +130,8 @@ async function animStrip(anim: string) {
     if (!m.isMesh) return;
     m.castShadow = true;
     m.frustumCulled = false;
-    const mat = m.material as THREE.MeshStandardMaterial;
-    if (mat.userData.role === 'kit_top') mat.color.set('#2b74d6');
   });
+  wearColours(root, '#2b74d6');
   scene.add(root);
   const rig = new HumanRig(root);
   const drv = new MotionDriver(rig);

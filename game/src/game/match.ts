@@ -51,7 +51,7 @@ import {
   type StartPlayer,
 } from '../shared/protocol';
 import { Ter, type World } from '../shared/world';
-import { FlagView, PickupView } from '../render/props';
+import { FlagView, PickupBatch, PickupView } from '../render/props';
 import { preloadRuckers } from '../render/assets';
 import { type Pose, RuckerView } from '../render/rucker';
 import type { GameRenderer } from '../render/scene';
@@ -137,6 +137,7 @@ export class Match {
   private myFlags = 0;
   private flags: { view: FlagView; data: SnapFlag | null; parent: number }[] = [];
   private pickups = new Map<number, PickupView>();
+  private pickupBatch: PickupBatch | null = null;
   private pkActive = '';
   private time = 0;
   private snapTm = 0;
@@ -197,7 +198,7 @@ export class Match {
     for (const p of o.start.players) {
       const isMe = p.n === this.me;
       const tagSub = `${packLabel(p.unit, p.w)}${p.bot ? ' · BOT' : ''}`;
-      const view = new RuckerView(p.name, p.team, p.skin, p.lb, !isMe, tagSub);
+      const view = new RuckerView(p.name, p.team, p.skin, p.lb, !isMe, tagSub, this.r.decals);
       view.root.position.set(p.x, this.world.groundAt(p.x, p.z), p.z);
       view.root.rotation.order = 'YXZ';
       view.root.rotation.y = p.h;
@@ -229,8 +230,10 @@ export class Match {
       this.r.dynamic.add(view.group);
       this.flags.push({ view, data: null, parent: -2 });
     }
+    this.pickupBatch = new PickupBatch(o.start.pk.length);
+    this.r.dynamic.add(this.pickupBatch.group);
     for (const k of o.start.pk) {
-      const v = new PickupView(k, this.world);
+      const v = new PickupView(k, this.world, this.pickupBatch);
       v.setActive(k.k !== 's');
       this.pickups.set(k.id, v);
       this.r.dynamic.add(v.group);
@@ -768,9 +771,8 @@ export class Match {
       }
     }
 
-    // pickups
+    // pickups (the batch itself is packed once the camera has moved, below)
     for (const v of this.pickups.values()) {
-      v.update(dt, this.clock);
       if (v.active && v.info.k === 's' && Math.random() < dt * 8) {
         this.r.fx.sparkle(v.info.x + (Math.random() - 0.5), W.heightAt(v.info.x, v.info.z) + 1 + Math.random(), v.info.z + (Math.random() - 0.5));
       }
@@ -803,6 +805,7 @@ export class Match {
     this.r.follow(this.tmpV, this.mover.heading, this.mover.speed, dt, this.mover.sprinting, boost);
     const nextCp = me.cpNext;
     this.r.worldView.update(dt, this.clock, nextCp, this.r.camera, this.tmpV);
+    this.pickupBatch?.update(dt, this.clock, this.r.camera);
 
     // --- HUD
     this.hud.tick(dt);
@@ -945,6 +948,7 @@ export class Match {
     }
     for (const f of this.flags) f.view.group.removeFromParent();
     for (const v of this.pickups.values()) this.r.dynamic.remove(v.group);
+    this.pickupBatch?.dispose();
     this.r.dynamic.clear();
   }
 
